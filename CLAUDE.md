@@ -49,6 +49,7 @@ Visual no estilo do **TailAdmin** (fundo cinza bem claro, cards brancos com bord
   - `dashboard/` (antigo Início): banner de boas-vindas + cards de "Serviços disponíveis" (3 colunas a partir de `xl`). Nome do usuário e plano ainda fixos no código.
 - **Largura:** o layout limita o conteúdo a `max-w-6xl`. Telas com a largura inteira usam `<LarguraTotal>` (`src/components/largura-total.tsx`, com `100cqw` do `@container` no `SidebarInset`), na página ou num `layout.tsx` da rota: Dashboard, central de Precificar, Dados de entrada, Custeio, Equipamentos, Insumos, Receitas, Relatórios, Tabela nutricional e todo o Financeiro.
 - Menu: só um módulo aberto por vez; no celular, escolher uma subpágina fecha a gaveta.
+- Menu recolhido no estilo TailAdmin (em `ui/sidebar.tsx`, vale para cliente e painel): 90 px de largura, ícones de 24 px em quadrados de 48 px centralizados, nome do grupo vira "•••" e só o primeiro elemento do botão (ícone ou avatar) aparece.
 - Inspiração das funcionalidades: menu da referência. Nomes de marca dela não são usados (ex.: "Deu Check" virou "Checklists").
 ## Telas com dados (padrão)
 

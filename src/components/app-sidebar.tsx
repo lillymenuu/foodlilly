@@ -19,6 +19,7 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuAction,
@@ -86,6 +87,9 @@ export function AppSidebar({
 
       <SidebarContent>
         <SidebarGroup>
+          <SidebarGroupLabel className="text-xs tracking-wider text-sidebar-foreground/70 uppercase">
+            Menu
+          </SidebarGroupLabel>
           <SidebarMenu className="gap-1">
             {navegacao.map((modulo) =>
               modulo.paginas ? (
