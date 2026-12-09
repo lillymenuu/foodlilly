@@ -8,10 +8,7 @@ import {
 } from "@/components/ui/sidebar";
 import { exigirSuperAdmin } from "@/lib/superadmin";
 
-import {
-  BuscaAdmin,
-  TituloAdmin,
-} from "@/app/(admin)/admin/_componentes/cabecalho-admin";
+import { TituloAdmin } from "@/app/(admin)/admin/_componentes/cabecalho-admin";
 import { AvisosAdmin } from "@/app/(admin)/admin/_componentes/avisos-admin";
 import {
   MenuAdmin,
@@ -44,7 +41,6 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           <Suspense fallback={<span className="flex-1" />}>
             <TituloAdmin />
           </Suspense>
-          <BuscaAdmin />
           <Suspense fallback={<AcoesCarregando />}>
             <AcoesCabecalho />
           </Suspense>
