@@ -5,6 +5,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { negocios, pagamentos, usuarios } from "@/db/schema";
 import { acessoDo } from "@/lib/negocio-atual";
+import { ehSuperAdmin } from "@/lib/papeis";
 
 import type { Cliente, PagamentoAdmin } from "./tipos";
 
@@ -53,39 +54,42 @@ export async function carregarClientes(): Promise<{
   const agora = new Date();
   const porNegocio = new Map<string, PagamentoAdmin[]>();
 
-  const clientes: Cliente[] = linhas.map((l) => {
-    const a = l.negocioId
-      ? acessoDo(
-          {
-            isento: l.isento ?? false,
-            bloqueado: l.bloqueado ?? false,
-            pagoAte: l.pagoAte,
-            testeAte: l.testeAte,
-          },
-          agora,
-        )
-      : { situacao: "expirado" as const, ate: null, dias: 0 };
-    return {
-      usuarioId: l.usuarioId,
-      nome: l.nome,
-      email: l.email,
-      telefone: l.telefone,
-      pais: l.pais,
-      cadastroEm: l.cadastroEm.toISOString(),
-      negocioId: l.negocioId,
-      negocioNome: l.negocioNome,
-      plano: l.plano ?? "basico",
-      testeAte: l.testeAte?.toISOString() ?? null,
-      pagoAte: l.pagoAte?.toISOString() ?? null,
-      isento: l.isento ?? false,
-      bloqueado: l.bloqueado ?? false,
-      situacao: a.situacao,
-      ate: a.ate?.toISOString() ?? null,
-      dias: a.dias,
-      totalPago: 0,
-      pagamentos: 0,
-    };
-  });
+  // A conta de SuperAdmin não é cliente: fica fora da lista e dos indicadores.
+  const clientes: Cliente[] = linhas
+    .filter((l) => !ehSuperAdmin(l.email))
+    .map((l) => {
+      const a = l.negocioId
+        ? acessoDo(
+            {
+              isento: l.isento ?? false,
+              bloqueado: l.bloqueado ?? false,
+              pagoAte: l.pagoAte,
+              testeAte: l.testeAte,
+            },
+            agora,
+          )
+        : { situacao: "expirado" as const, ate: null, dias: 0 };
+      return {
+        usuarioId: l.usuarioId,
+        nome: l.nome,
+        email: l.email,
+        telefone: l.telefone,
+        pais: l.pais,
+        cadastroEm: l.cadastroEm.toISOString(),
+        negocioId: l.negocioId,
+        negocioNome: l.negocioNome,
+        plano: l.plano ?? "basico",
+        testeAte: l.testeAte?.toISOString() ?? null,
+        pagoAte: l.pagoAte?.toISOString() ?? null,
+        isento: l.isento ?? false,
+        bloqueado: l.bloqueado ?? false,
+        situacao: a.situacao,
+        ate: a.ate?.toISOString() ?? null,
+        dias: a.dias,
+        totalPago: 0,
+        pagamentos: 0,
+      };
+    });
 
   const nomes = new Map(
     clientes.filter((c) => c.negocioId).map((c) => [c.negocioId!, c]),

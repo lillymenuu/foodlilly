@@ -16,6 +16,7 @@ import {
 } from "@/db/schema";
 
 import { esquemaDadosPessoais, SENHA_MINIMA, somenteDigitos } from "./cadastro";
+import { ehSuperAdmin } from "./papeis";
 
 /** Dias de teste grátis a partir do cadastro. */
 export const DIAS_TESTE = DIAS_TESTE_GRATIS;
@@ -125,8 +126,9 @@ export const auth = betterAuth({
         before: async (usuario) => ({
           data: { ...usuario, termosAceitosEm: new Date() },
         }),
-        // Todo usuário novo ganha um negócio com 7 dias de teste.
+        // Todo usuário novo ganha um negócio com 7 dias de teste (menos o SuperAdmin, que só usa o painel).
         after: async (usuario) => {
+          if (ehSuperAdmin(usuario.email)) return;
           await db
             .insert(negocios)
             .values({
