@@ -64,20 +64,20 @@ export default function Page({ searchParams }: PageProps<"/cadastro">) {
                     <span className="block text-sm font-semibold">
                       {p.titulo}
                     </span>
-                    <span className="block text-sm text-primary-foreground/75">
+                    <span className="block text-sm text-primary-foreground/85">
                       {p.texto}
                     </span>
                   </span>
                 </li>
               ))}
             </ol>
-            <p className="text-xs text-primary-foreground/60">
+            <p className="text-xs text-primary-foreground/85">
               Planos a partir de{" "}
               {formatarMoeda(Math.min(...PLANOS.map((p) => p.preco)))}/mês. Sem
               fidelidade.
             </p>
           </div>
-          <p className="text-sm text-primary-foreground/80 md:hidden">
+          <p className="text-sm text-primary-foreground/85 md:hidden">
             7 dias grátis, sem cartão de crédito.
           </p>
         </>

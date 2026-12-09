@@ -52,7 +52,7 @@ export function CartoesPlanos({
                 className={cn(
                   "mt-1 text-sm",
                   p.destaque
-                    ? "text-primary-foreground/75"
+                    ? "text-primary-foreground/85"
                     : "text-muted-foreground",
                 )}
               >
@@ -64,7 +64,7 @@ export function CartoesPlanos({
                 className={cn(
                   "text-sm font-semibold",
                   p.destaque
-                    ? "text-primary-foreground/75"
+                    ? "text-primary-foreground/85"
                     : "text-muted-foreground",
                 )}
               >
@@ -77,7 +77,7 @@ export function CartoesPlanos({
                 className={cn(
                   "text-sm",
                   p.destaque
-                    ? "text-primary-foreground/75"
+                    ? "text-primary-foreground/85"
                     : "text-muted-foreground",
                 )}
               >
@@ -105,7 +105,7 @@ export function CartoesPlanos({
               <p
                 className={cn(
                   "text-xs font-semibold",
-                  p.destaque ? "text-highlight" : "text-success",
+                  p.destaque ? "text-highlight-soft" : "text-success",
                 )}
               >
                 Plano escolhido

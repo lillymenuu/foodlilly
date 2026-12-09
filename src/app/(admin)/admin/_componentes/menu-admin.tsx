@@ -66,7 +66,7 @@ export function MenuAdmin({ pathname = "" }: { pathname?: string }) {
   const fechar = () => setOpenMobile(false);
 
   return (
-    <Sidebar collapsible="icon" tema="menu-claro">
+    <Sidebar collapsible="icon">
       <SidebarHeader className="h-16 justify-center">
         <Link
           href="/admin"

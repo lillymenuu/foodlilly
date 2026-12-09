@@ -6,15 +6,12 @@ import {
   CircleDollarSign,
   Hourglass,
   MessageCircle,
-  TrendingDown,
   TrendingUp,
   UserPlus,
   Users,
   UserX,
-  type LucideIcon,
 } from "lucide-react";
 import { connection } from "next/server";
-import { cn } from "cn";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatarMoeda } from "@/lib/numero-br";
@@ -26,6 +23,7 @@ import {
   GraficoCadastros,
   GraficoEvolucao,
 } from "@/app/(admin)/admin/_componentes/graficos-admin";
+import { Indicador } from "@/app/(admin)/admin/_componentes/indicador";
 import { CardRegioes } from "@/app/(admin)/admin/_componentes/card-regioes";
 import { SeloSituacao } from "@/app/(admin)/admin/_componentes/selo-situacao";
 import { carregarClientes } from "@/app/(admin)/admin/dados";
@@ -104,7 +102,6 @@ async function VisaoGeral() {
           rotulo="Assinantes ativos"
           valor={n.assinantes.toLocaleString("pt-BR")}
           detalhe={n.isentos ? `+ ${n.isentos} isento(s)` : "com plano em dia"}
-          destaque
         />
         <Indicador
           icone={UserX}
@@ -145,88 +142,6 @@ async function VisaoGeral() {
   );
 }
 
-function Indicador({
-  icone: Icone,
-  rotulo,
-  valor,
-  detalhe,
-  variacao,
-  destaque,
-}: {
-  icone: LucideIcon;
-  rotulo: string;
-  valor: string;
-  detalhe?: string;
-  /** Fração (0,12 = +12%); null = sem base de comparação. */
-  variacao?: number | null;
-  destaque?: boolean;
-}) {
-  const sobe = (variacao ?? 0) >= 0;
-  return (
-    <article
-      className={cn(
-        "flex flex-col gap-4 rounded-2xl p-5 ring-1",
-        destaque
-          ? "bg-gradient-to-br from-primary to-primary-strong text-primary-foreground ring-primary"
-          : "bg-card ring-foreground/10",
-      )}
-    >
-      <span
-        className={cn(
-          "flex size-11 items-center justify-center rounded-xl",
-          destaque
-            ? "bg-highlight text-highlight-foreground"
-            : "bg-primary-soft text-primary",
-        )}
-      >
-        <Icone className="size-5" />
-      </span>
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div className="min-w-0">
-          <p
-            className={cn(
-              "text-sm",
-              destaque ? "text-primary-foreground/75" : "text-muted-foreground",
-            )}
-          >
-            {rotulo}
-          </p>
-          <p className="truncate text-2xl font-bold tracking-tight tabular-nums">
-            {valor}
-          </p>
-        </div>
-        {variacao !== undefined && variacao !== null && (
-          <span
-            className={cn(
-              "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
-              sobe
-                ? "bg-success/12 text-success"
-                : "bg-destructive/10 text-destructive",
-            )}
-          >
-            {sobe ? (
-              <TrendingUp className="size-3.5" />
-            ) : (
-              <TrendingDown className="size-3.5" />
-            )}
-            {`${sobe ? "+" : ""}${(variacao * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`}
-          </span>
-        )}
-      </div>
-      {detalhe && (
-        <p
-          className={cn(
-            "-mt-2 text-xs",
-            destaque ? "text-primary-foreground/70" : "text-muted-foreground",
-          )}
-        >
-          {detalhe}
-        </p>
-      )}
-    </article>
-  );
-}
-
 function AvatarCliente({ nome }: { nome: string }) {
   return (
     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary">
@@ -237,10 +152,10 @@ function AvatarCliente({ nome }: { nome: string }) {
 
 function CadastrosRecentes({ clientes }: { clientes: Cliente[] }) {
   return (
-    <section className="flex flex-col rounded-2xl bg-card ring-1 ring-foreground/10 xl:col-span-2">
+    <section className="flex flex-col rounded-2xl border bg-card xl:col-span-2">
       <div className="flex items-center justify-between gap-3 p-5 pb-3 sm:px-6">
         <div>
-          <h2 className="font-semibold">Cadastros recentes</h2>
+          <h2 className="text-lg font-semibold">Cadastros recentes</h2>
           <p className="text-sm text-muted-foreground">
             Os últimos clientes que entraram
           </p>
@@ -307,13 +222,13 @@ function CadastrosRecentes({ clientes }: { clientes: Cliente[] }) {
 
 function TestesAcabando({ clientes }: { clientes: Cliente[] }) {
   return (
-    <section className="flex flex-col rounded-2xl bg-card ring-1 ring-foreground/10">
+    <section className="flex flex-col rounded-2xl border bg-card">
       <div className="flex items-start gap-3 p-5 pb-3 sm:px-6">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-highlight-soft text-highlight-foreground">
           <CalendarClock className="size-4.5" />
         </span>
         <div>
-          <h2 className="font-semibold">Testes acabando</h2>
+          <h2 className="text-lg font-semibold">Testes acabando</h2>
           <p className="text-sm text-muted-foreground">
             Vencem em até 3 dias: bom momento para chamar no WhatsApp
           </p>

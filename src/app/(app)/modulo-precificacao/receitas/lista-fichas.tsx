@@ -618,7 +618,7 @@ function CardFicha({
     return (
       <li className="flex flex-col gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/10 transition-shadow hover:shadow-md hover:ring-highlight/70 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground/70">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground/85">
             <info.icone className="size-5" />
           </span>
           <div className="min-w-0 flex-1">

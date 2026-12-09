@@ -94,7 +94,7 @@ export function CabecalhoLanding() {
           ))}
           <Link
             href="/entrar"
-            className="rounded-xl px-4 py-3 font-medium text-highlight hover:bg-white/10"
+            className="rounded-xl px-4 py-3 font-medium text-highlight-soft hover:bg-white/10"
           >
             Entrar
           </Link>
@@ -243,16 +243,16 @@ export function SimuladorPreco() {
       </div>
       <div className="grid grid-cols-2 gap-3 rounded-2xl bg-primary p-4 text-primary-foreground">
         <div>
-          <p className="text-xs text-primary-foreground/70">Preço sugerido</p>
+          <p className="text-xs text-primary-foreground/85">Preço sugerido</p>
           <p className="text-2xl font-bold tabular-nums">
             {reais(precoAnimado)}
           </p>
         </div>
         <div>
-          <p className="text-xs text-primary-foreground/70">
+          <p className="text-xs text-primary-foreground/85">
             Lucro por unidade
           </p>
-          <p className="text-2xl font-bold text-highlight tabular-nums">
+          <p className="text-2xl font-bold text-highlight-soft tabular-nums">
             {reais(lucroAnimado)}
           </p>
         </div>

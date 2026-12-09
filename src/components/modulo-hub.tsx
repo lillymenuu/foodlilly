@@ -29,7 +29,7 @@ export function ModuloHub({ href }: { href: string }) {
               </span>
             )}
           </h1>
-          <p className="mt-0.5 text-sm text-primary-foreground/75">{modulo.descricao}</p>
+          <p className="mt-0.5 text-sm text-primary-foreground/85">{modulo.descricao}</p>
         </div>
       </section>
 

@@ -30,7 +30,7 @@ export function PaginaLegal({
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
             {titulo}
           </h1>
-          <p className="mt-2 text-sm text-primary-foreground/70">
+          <p className="mt-2 text-sm text-primary-foreground/85">
             Última atualização: {atualizadoEm}
           </p>
         </div>

@@ -34,7 +34,7 @@ export default function Page() {
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
             Receitas e produtos
           </h1>
-          <p className="mt-0.5 text-sm text-primary-foreground/75">
+          <p className="mt-0.5 text-sm text-primary-foreground/85">
             Monte as fichas técnicas e descubra o custo real e o preço de venda.
           </p>
         </div>

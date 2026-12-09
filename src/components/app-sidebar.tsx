@@ -73,12 +73,12 @@ export function AppSidebar({
         <Link
           href="/dashboard"
           onClick={fecharNoCelular}
-          className="flex items-center gap-2 px-1"
+          className="flex items-center gap-2 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
             <ChefHat className="size-5" />
           </span>
-          <span className="text-lg font-semibold tracking-tight text-white group-data-[collapsible=icon]:hidden">
+          <span className="text-lg font-semibold tracking-tight text-foreground group-data-[collapsible=icon]:hidden">
             foodlilly
           </span>
         </Link>
@@ -148,10 +148,10 @@ export function AppSidebar({
                   </AvatarFallback>
                 </Avatar>
                 <span className="grid flex-1 leading-tight">
-                  <span className="truncate text-sm font-medium text-white">
+                  <span className="truncate text-sm font-medium text-foreground">
                     {usuario.nome}
                   </span>
-                  <span className="truncate text-xs text-sidebar-foreground/70">
+                  <span className="truncate text-xs text-muted-foreground">
                     {usuario.negocio}
                   </span>
                 </span>
@@ -223,7 +223,7 @@ function ModuloComSubmenu({
                   <span
                     aria-disabled="true"
                     title="Em breve"
-                    className="flex h-8 items-center gap-2 px-2 text-sm text-sidebar-foreground/40 group-data-[collapsible=icon]:hidden [&>svg]:size-4"
+                    className="flex h-8 items-center gap-2 px-2 text-sm text-muted-foreground group-data-[collapsible=icon]:hidden [&>svg]:size-4"
                   >
                     <Lock />
                     <span className="truncate">{pagina.titulo}</span>

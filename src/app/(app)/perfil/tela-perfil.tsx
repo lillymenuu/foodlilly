@@ -117,10 +117,10 @@ export function TelaPerfil({
             <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
               {usuario.nome}
             </h1>
-            <p className="truncate text-sm text-primary-foreground/75">
+            <p className="truncate text-sm text-primary-foreground/85">
               {usuario.email}
             </p>
-            <p className="mt-1 text-xs text-primary-foreground/60">
+            <p className="mt-1 text-xs text-primary-foreground/85">
               Cliente desde {data(usuario.criadoEm)}
             </p>
           </div>

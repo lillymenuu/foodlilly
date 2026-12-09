@@ -82,7 +82,7 @@ export function BannerCadastro<O extends string>({
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
             {titulo}
           </h1>
-          <p className="mt-0.5 max-w-xl text-sm text-primary-foreground/75">
+          <p className="mt-0.5 max-w-xl text-sm text-primary-foreground/85">
             {descricao}
           </p>
         </div>
@@ -108,13 +108,13 @@ export function BannerCadastro<O extends string>({
         <div className="flex flex-col gap-2 sm:flex-row">
           <label className="relative flex-1">
             <span className="sr-only">{placeholderBusca}</span>
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-primary-foreground/60" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-primary-foreground/85" />
             <input
               type="search"
               value={busca}
               onChange={(e) => onBusca(e.target.value)}
               placeholder={placeholderBusca}
-              className="h-11 w-full rounded-lg bg-white/10 pr-3 pl-9 text-sm ring-1 ring-white/15 outline-none placeholder:text-primary-foreground/60 focus-visible:ring-2 focus-visible:ring-highlight"
+              className="h-11 w-full rounded-lg bg-white/10 pr-3 pl-9 text-sm ring-1 ring-white/15 outline-none placeholder:text-primary-foreground/80 focus-visible:ring-2 focus-visible:ring-highlight"
             />
           </label>
           <div className="flex gap-2">

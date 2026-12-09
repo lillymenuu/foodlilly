@@ -61,7 +61,7 @@ export function BannerFormulario({
         </span>
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{titulo}</h1>
-          <p className="mt-0.5 max-w-xl text-sm text-primary-foreground/75">{descricao}</p>
+          <p className="mt-0.5 max-w-xl text-sm text-primary-foreground/85">{descricao}</p>
         </div>
       </div>
 

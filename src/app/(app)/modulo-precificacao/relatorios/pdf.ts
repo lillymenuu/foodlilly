@@ -9,21 +9,21 @@ import { COMPOSICAO, type AppEntrega, type ProdutoRelatorio } from "./tipos";
 type RGB = [number, number, number];
 /** Cores do tema (espelham os tokens de globals.css; o PDF precisa delas em RGB). */
 const COR = {
-  marinho: [20, 58, 93],
-  marinhoSuave: [221, 229, 238],
+  primaria: [70, 95, 255],
+  primariaSuave: [236, 243, 255],
   laranja: [247, 156, 24],
   laranjaForte: [224, 129, 27],
   laranjaSuave: [253, 236, 205],
-  texto: [30, 42, 58],
-  textoSuave: [91, 107, 127],
-  verde: [31, 122, 77],
+  texto: [29, 41, 57],
+  textoSuave: [102, 112, 133],
+  verde: [2, 122, 72],
   verdeSuave: [223, 239, 230],
-  vermelho: [200, 55, 45],
+  vermelho: [180, 35, 24],
   azul: [42, 120, 214],
   azulSuave: [226, 237, 250],
-  borda: [215, 221, 229],
+  borda: [228, 231, 236],
   branco: [255, 255, 255],
-  linhaZebra: [246, 248, 250],
+  linhaZebra: [249, 250, 251],
 } satisfies Record<string, RGB>;
 
 export type DadosPdf = {
@@ -101,20 +101,20 @@ export async function gerarPdfRelatorio(d: DadosPdf) {
     doc.text(s, x, y, { align: o.alinhar ?? "left" });
   };
 
-  /** Marca do foodlilly: quadrado laranja com "f" marinho + nome. */
+  /** Marca do foodlilly: quadrado azul com "f" branco + nome. */
   const marca = (x: number, y: number, tam: number) => {
-    cor(COR.laranja, "fill");
+    cor(COR.primaria, "fill");
     doc.roundedRect(x, y, tam, tam, tam * 0.25, tam * 0.25, "F");
     texto("f", x + tam / 2, y + tam * 0.74, {
       tam: tam * 2.3,
       negrito: true,
-      c: COR.marinho,
+      c: COR.branco,
       alinhar: "center",
     });
     texto("foodlilly", x + tam + 2, y + tam * 0.72, {
       tam: tam * 1.55,
       negrito: true,
-      c: COR.marinho,
+      c: COR.texto,
     });
   };
 
@@ -139,7 +139,7 @@ export async function gerarPdfRelatorio(d: DadosPdf) {
     c: COR.textoSuave,
     alinhar: "right",
   });
-  cor(COR.laranja, "fill");
+  cor(COR.primaria, "fill");
   doc.rect(M, M + 14, larguraUtil, 0.8, "F");
 
   /** Seção com fundo suave, título e uma linha de cards. */
@@ -156,7 +156,7 @@ export async function gerarPdfRelatorio(d: DadosPdf) {
     doc.roundedRect(M, y, larguraUtil, altura, 3, 3, "F");
     cor(destaque, "fill");
     doc.roundedRect(M, y, 1.6, altura, 0.8, 0.8, "F");
-    texto(titulo, M + 6, y + 7.5, { tam: 12, negrito: true, c: COR.marinho });
+    texto(titulo, M + 6, y + 7.5, { tam: 12, negrito: true, c: COR.primaria });
     const gap = 4;
     const w = (larguraUtil - 12 - gap * (cards.length - 1)) / cards.length;
     cards.forEach((c, i) => {
@@ -197,7 +197,7 @@ export async function gerarPdfRelatorio(d: DadosPdf) {
 
   const n = d.produtos.length;
   const r = d.resumo;
-  secao("Resumo financeiro", COR.marinhoSuave, COR.marinho, [
+  secao("Resumo financeiro", COR.primariaSuave, COR.primaria, [
     { rotulo: "Total de produtos", valor: String(n) },
     { rotulo: "Receita total", valor: formatarMoeda(r.receita) },
     { rotulo: "Custo total", valor: formatarMoeda(r.custo) },
@@ -263,7 +263,7 @@ export async function gerarPdfRelatorio(d: DadosPdf) {
   texto(`Detalhamento dos produtos (${n})`, M, M + 6, {
     tam: 13,
     negrito: true,
-    c: COR.marinho,
+    c: COR.primaria,
   });
 
   const ordenados = [...d.produtos].sort((a, b) =>
@@ -314,7 +314,7 @@ export async function gerarPdfRelatorio(d: DadosPdf) {
       lineWidth: { bottom: 0.2 },
     },
     headStyles: {
-      fillColor: COR.marinho,
+      fillColor: COR.primaria,
       textColor: COR.branco,
       fontStyle: "bold",
       fontSize: 8,

@@ -14,22 +14,26 @@ Referência de funcionalidades: plataforma.foodwise.app.br. Usar apenas como ins
 ## Stack
 
 - **Next.js 16** (App Router, pasta `src/`), **TypeScript**, **Tailwind CSS 4**
-- **UI**: shadcn/ui (preset `base-nova`, sobre **Base UI**, não Radix: componentes usam a prop `render={<Link href="..." />}` em vez de `asChild`), ícones `lucide-react`, fonte Geist. Gráficos do shadcn ou do Tremor no dashboard do SuperAdmin
+- **UI**: shadcn/ui (preset `base-nova`, sobre **Base UI**, não Radix: componentes usam a prop `render={<Link href="..." />}` em vez de `asChild`), ícones `lucide-react`, fonte **Outfit** (a do TailAdmin; Geist Mono para código). Gráficos do shadcn ou do Tremor no dashboard do SuperAdmin
   - Adicionar componentes com `npx shadcn@latest add <nome>` e traduzir para pt-BR os textos em inglês que vierem neles (sr-only, aria-label)
 
 ## Identidade visual
 
-Paleta definida em `src/app/globals.css` (tokens do tema; usar as classes, nunca hex soltos no código):
+Visual no estilo do **TailAdmin** (fundo cinza bem claro, cards brancos com borda fina, menu lateral branco, azul da escala dele). Paleta em `src/app/globals.css` (tokens do tema; usar as classes, nunca hex soltos no código):
 
 | Token | Cor | Uso |
 |---|---|---|
-| `primary` / `primary-strong` / `primary-soft` | `#143A5D` / `#0C3051` / `#DDE5EE` | Marinho: menu lateral, botões principais, card de destaque |
-| `highlight` / `highlight-strong` / `highlight-soft` | `#F79C18` / `#E0811B` / `#FDECCD` | Laranja âmbar: ações de destaque (`<Button variant="highlight">`), ícones, avisos suaves |
-| `background` / `card` | `#E8EBF0` / `#FFFFFF` | Fundo da página / cards |
-| `foreground` / `muted-foreground` | `#1E2A3A` / `#5B6B7F` | Texto / texto secundário |
-| `chart-1..5` | marinho, laranja, azul, laranja claro, cinza | Gráficos (marinho × laranja para comparar duas séries) |
+| `primary` / `primary-strong` / `primary-soft` | `#3641F5` / `#2A31D8` / `#ECF3FF` | Azul (brand 600/700/50 do TailAdmin): botões, banners, item ativo, card de destaque |
+| `highlight` / `highlight-strong` / `highlight-soft` | `#F79C18` / `#E0811B` / `#FDECCD` | Laranja âmbar (destaque secundário): `<Button variant="highlight">`, ícones, avisos suaves |
+| `background` / `card` / `border` | `#F9FAFB` / `#FFFFFF` / `#E4E7EC` | Fundo da página / cards / bordas |
+| `foreground` / `muted-foreground` | `#1D2939` / `#667085` | Texto / texto secundário |
+| `success` / `destructive` | `#027A48` / `#B42318` | Verde e vermelho (tons 700, legíveis sobre os fundos suaves) |
+| `chart-1` / `chart-2` | `#465FFF` / `#86A4FF` | Gráficos de 1 ou 2 séries (azul × azul-claro, **par validado**; o azul-claro tem pouco contraste: sempre com legenda e valor no fim da linha). `#465FFF` também é o quadrado do logo (`sidebar-primary`) |
 
-- **Contraste:** laranja sempre com texto marinho (`text-highlight-foreground`), nunca com texto branco (2,2:1, reprova). Laranja sobre branco só em ícones, nunca em texto.
+- **Contraste:**
+  - Laranja sempre com texto escuro (`text-highlight-foreground`), nunca com texto branco. Laranja sobre branco só em ícones.
+  - Sobre o azul, texto branco translúcido no mínimo `/85`. Texto laranja sobre o azul usa `text-highlight-soft`.
+  - Não usar `#465FFF` como fundo de banner com texto translúcido: por isso o `primary` é o `#3641F5`.
 - **Modo escuro:** fica para depois (o bloco `.dark` foi removido do CSS).
 
 ## Estrutura das telas
@@ -62,7 +66,7 @@ Em cada tela:
 - Formulário (Client Component): números em pt-BR (vírgula), erro por campo, botão Salvar desabilitado sem alterações, barra fixa no rodapé no celular, modal de sucesso.
 - **Negócio atual:** `obterNegocioAtualId()` em `src/lib/negocio-atual.ts` lê a sessão e devolve o negócio do usuário (com o acesso vencido, manda para `/assinatura`). Ver a seção Acesso.
 - **Tabelas:** `negocios` (o cliente), `dados_entrada` e `custeio` (1 linha por negócio), `custos_extras` (lista, substituída inteira a cada salvamento), `equipamentos`, `funcionarios`, `insumos`, `categorias_insumo`, `fichas`, `ficha_itens` e `categorias_ficha` (cadastros; categoria com `sistema = true` não pode ser editada/excluída; excluir categoria com insumos exige mover para outra). Toda tabela de dados do cliente tem `negocio_id`.
-- **Telas de cadastro (lista + criar/editar/excluir):** referências `modulo-precificacao/equipamentos/`, `/funcionarios/` e `/insumos/` (abas, categorias, modal dentro de modal, código de barras). Peças em `src/components/cadastro/index.tsx` (`BannerCadastro` com busca/ordenar/novo, `CardCadastro`, `VazioCadastro`, `ModalFormulario`, `CampoModal`, `ModalExcluir`); cabeçalho colorido dos modais em `src/components/modal-cabecalho.tsx` (novo = laranja, editar = marinho, excluir = vermelho); itens padrão com `garantirItensPadrao` (`src/lib/itens-padrao.ts`); busca/iniciais em `src/lib/texto.ts`. Actions sempre filtram por `negocio_id` ao editar/excluir. Itens padrão são criados na primeira visita e a data fica no negócio (`equipamentos_padrao_em`), para não recriar o que o cliente excluiu.
+- **Telas de cadastro (lista + criar/editar/excluir):** referências `modulo-precificacao/equipamentos/`, `/funcionarios/` e `/insumos/` (abas, categorias, modal dentro de modal, código de barras). Peças em `src/components/cadastro/index.tsx` (`BannerCadastro` com busca/ordenar/novo, `CardCadastro`, `VazioCadastro`, `ModalFormulario`, `CampoModal`, `ModalExcluir`); cabeçalho colorido dos modais em `src/components/modal-cabecalho.tsx` (novo = laranja, editar = azul, excluir = vermelho); itens padrão com `garantirItensPadrao` (`src/lib/itens-padrao.ts`); busca/iniciais em `src/lib/texto.ts`. Actions sempre filtram por `negocio_id` ao editar/excluir. Itens padrão são criados na primeira visita e a data fica no negócio (`equipamentos_padrao_em`), para não recriar o que o cliente excluiu.
 - **Notificações:** `notificar.sucesso(titulo, descricao)` (também `.erro`, `.info`) de `src/components/notificacoes.tsx` mostra um aviso flutuante no topo, centralizado, que some em 4 s (Sonner, estilizado com a paleta). Usar após criar/editar/excluir; não usar faixas fixas na página para confirmar ações. Para confirmar descarte/saída, `notificar.confirmar({ id, mensagem, confirmar, cancelar, aoConfirmar })` (aviso com botões), nunca `window.confirm`.
 - O banco do Neon é o **mesmo** em local e produção, e o dono do projeto também salva dados pelo site. Testes automatizados que gravam no banco: antes de começar, conferir se já existem dados (ex.: `atualizado_em`) e **não sobrescrever nem apagar dados que não foram criados pelo teste**; se o banco estiver vazio, apagar ao final o que o teste criou.
 
@@ -137,8 +141,8 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 - **Isolado da área do cliente:** login próprio em `/admin/entrar` (sem cadastro, sem Google; conta de cliente que tenta entrar é deslogada com aviso), o proxy manda `/admin/*` sem cookie para lá, e não há links entre painel e sistema. A conta de SuperAdmin é **só admin**: `obterUsuarioAtual()` a manda para `/admin` em qualquer tela do cliente; `destinoSeguro` não aceita `/admin` no login do cliente.
 - `exigirSuperAdmin()` (`src/lib/superadmin.ts`) em **toda** página e action do painel: sem sessão vai para `/admin/entrar`, conta de cliente recebe 404.
 - Pastas: telas do painel em `admin/(painel)/` (com o layout do menu); `admin/entrar/` fica fora dele; peças compartilhadas (`actions.ts`, `dados.ts`, `indicadores.ts`, `tipos.ts`, `_componentes/`) em `admin/`, importadas por `@/app/(admin)/admin/...`.
-- Layout próprio, mais próximo do TailAdmin: menu lateral **claro** (`<Sidebar tema="menu-claro">`, variáveis em `globals.css`; ativo em marinho suave), cabeçalho com o título da página, **sino de avisos** (`avisos-admin.tsx`: cadastros das últimas 48 h, testes que acabam em 3 dias, vencidos nos últimos 7; o "visto" fica no `localStorage`) e **menu do usuário** no canto (conta, Pix e WhatsApp, Sair). Sem indexação. Visão geral com indicadores com variação, barras, área, radial, **clientes por estado** (DDD do telefone, `src/lib/ddd.ts`; fora do Brasil, pelo país) e tabela recente, com a paleta do foodlilly.
-- **Visão geral** (`/admin`): indicadores (clientes, novos em 7 dias × 7 anteriores, em teste, assinantes, vencidos, recebido no mês × anterior), cadastros por dia (30) ou semana (12), conversão do teste (dos que já terminaram o teste, quantos pagaram; isentos fora), evolução mensal (clientes × assinantes no fim do mês, `--serie-1` × `--serie-2`, validado), cadastros recentes e testes que acabam em 3 dias (link do WhatsApp). Cálculos em `indicadores.ts` (puro), consulta em `dados.ts`.
+- Layout próprio (o menu lateral claro é o mesmo do sistema todo), cabeçalho com o título da página, **sino de avisos** (`avisos-admin.tsx`: cadastros das últimas 48 h, testes que acabam em 3 dias, vencidos nos últimos 7; o "visto" fica no `localStorage`) e **menu do usuário** no canto (conta, Pix e WhatsApp, Sair). Sem indexação. Visão geral com indicadores com variação, barras, área, radial, **clientes por estado** (DDD do telefone, `src/lib/ddd.ts`; fora do Brasil, pelo país) e tabela recente. Cards e gráficos copiam o TailAdmin: `Indicador` (`_componentes/indicador.tsx`, ícone em caixa cinza, variação com seta), barras arredondadas em degradê (valores em cima só por semana), área em degradê com linhas retas, arco em degradê com rodapé cinza.
+- **Visão geral** (`/admin`): indicadores (clientes, novos em 7 dias × 7 anteriores, em teste, assinantes, vencidos, recebido no mês × anterior), cadastros por dia (30) ou semana (12), conversão do teste (dos que já terminaram o teste, quantos pagaram; isentos fora), evolução mensal (clientes × assinantes no fim do mês, `--chart-1` × `--chart-2`, validado), cadastros recentes e testes que acabam em 3 dias (link do WhatsApp). Cálculos em `indicadores.ts` (puro), consulta em `dados.ts`.
 - **Clientes**: busca, filtro por situação, ordem; menu ⋮ com detalhes, registrar pagamento, estender teste, isentar e bloquear/liberar (bloquear pede confirmação).
 - **Pagamento** (`registrarPagamento`): tabela `pagamentos` (plano, valor, meses, data do Pix, `acesso_ate`, origem manual/pix); soma os meses ao vencimento atual se ainda em dia, senão a hoje, sempre no fim do dia de Brasília (`vencimentoApos` em `tipos.ts`, igual na prévia do modal). Excluir pagamento volta o `pago_ate` para o maior `acesso_ate` restante.
 - **Pix e WhatsApp** (`/admin/configuracoes`): dados mostrados na Assinatura.

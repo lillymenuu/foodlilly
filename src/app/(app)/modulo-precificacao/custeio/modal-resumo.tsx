@@ -116,7 +116,7 @@ export function ModalResumo({
               <DialogTitle className="text-xl font-semibold tracking-tight">
                 Resumo financeiro
               </DialogTitle>
-              <DialogDescription className="mt-0.5 text-sm text-primary-foreground/75">
+              <DialogDescription className="mt-0.5 text-sm text-primary-foreground/85">
                 Seus custos fixos do mês comparados com a receita bruta.
               </DialogDescription>
               {situacao && aliquota != null && (

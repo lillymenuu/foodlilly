@@ -62,7 +62,7 @@ export function TelaTabelas({
             <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
               Tabela nutricional
             </h1>
-            <p className="mt-0.5 max-w-xl text-sm text-primary-foreground/75">
+            <p className="mt-0.5 max-w-xl text-sm text-primary-foreground/85">
               Calculada pela ficha técnica de cada produto e pela informação
               nutricional dos insumos (rótulo ou TACO), no modelo da ANVISA.
             </p>

@@ -143,7 +143,7 @@ export default function DashboardPage() {
           >
             <Saudacao />
           </Suspense>
-          <p className="text-sm leading-relaxed text-primary-foreground/80 sm:text-base">
+          <p className="text-sm leading-relaxed text-primary-foreground/85 sm:text-base">
             Explore os módulos e aproveite ao máximo o foodlilly. Ficou com
             dúvida? Veja as aulas em{" "}
             <Link
@@ -232,7 +232,7 @@ async function Saudacao() {
   const primeiro = usuario.name.trim().split(/\s+/)[0];
   return (
     <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-      Olá, <span className="text-highlight">{primeiro}</span>{" "}
+      Olá, <span className="text-highlight-soft">{primeiro}</span>{" "}
       <span aria-hidden>👋</span>
     </h1>
   );

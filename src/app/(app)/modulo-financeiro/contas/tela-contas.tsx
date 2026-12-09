@@ -101,7 +101,7 @@ export function TelaContas({
             <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
               Configurações financeiras
             </h1>
-            <p className="mt-0.5 max-w-xl text-sm text-primary-foreground/75">
+            <p className="mt-0.5 max-w-xl text-sm text-primary-foreground/85">
               Suas contas bancárias, categorias e fornecedores.
             </p>
           </div>

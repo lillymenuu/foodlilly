@@ -14,13 +14,13 @@ export function CardRegioes({
   total: number;
 }) {
   return (
-    <section className="flex flex-col rounded-2xl bg-card ring-1 ring-foreground/10">
+    <section className="flex flex-col rounded-2xl border bg-card">
       <div className="flex items-start gap-3 p-5 pb-3 sm:px-6">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
           <MapPin className="size-4.5" />
         </span>
         <div>
-          <h2 className="font-semibold">Clientes por estado</h2>
+          <h2 className="text-lg font-semibold">Clientes por estado</h2>
           <p className="text-sm text-muted-foreground">
             Pelo DDD do telefone; de fora do Brasil, pelo país
           </p>

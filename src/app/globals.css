@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-outfit);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
+  --font-heading: var(--font-outfit);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -61,48 +61,51 @@
 }
 
 /*
- * Paleta do foodlilly: marinho (estrutura) + laranja âmbar (destaque).
- * Regra de contraste: laranja SEMPRE com texto marinho (highlight-foreground),
- * nunca com texto branco. Marinho com texto branco.
+ * Paleta do foodlilly no estilo TailAdmin: azul (ação/estrutura) + cinzas frios,
+ * com o laranja âmbar como destaque secundário.
+ * Contraste: azul com texto branco; laranja SEMPRE com texto escuro
+ * (highlight-foreground), nunca com texto branco.
  */
 :root {
-  --background: #e8ebf0;
-  --foreground: #1e2a3a;
+  --background: #f9fafb;
+  --foreground: #1d2939;
   --card: #ffffff;
-  --card-foreground: #1e2a3a;
+  --card-foreground: #1d2939;
   --popover: #ffffff;
-  --popover-foreground: #1e2a3a;
+  --popover-foreground: #1d2939;
 
-  /* Marinho */
-  --primary: #143a5d;
+  /* Azul (escala do TailAdmin: brand 600 / 700 / 50). O brand 500 (#465fff) fica
+     nos gráficos e no logo: com ele, o texto branco translúcido dos banners não
+     teria contraste. */
+  --primary: #3641f5;
   --primary-foreground: #ffffff;
-  --primary-strong: #0c3051;
-  --primary-soft: #dde5ee;
+  --primary-strong: #2a31d8;
+  --primary-soft: #ecf3ff;
 
   /* Laranja âmbar */
   --highlight: #f79c18;
-  --highlight-foreground: #143a5d;
+  --highlight-foreground: #1d2939;
   --highlight-strong: #e0811b;
   --highlight-soft: #fdeccd;
 
-  --secondary: #dde5ee;
-  --secondary-foreground: #143a5d;
-  --muted: #f1f3f6;
-  --muted-foreground: #5b6b7f;
-  --accent: #eef2f7;
-  --accent-foreground: #143a5d;
-  --destructive: #c8372d;
-  --success: #1f7a4d;
-  --border: #d9dee6;
-  --input: #c9d1dc;
-  --ring: #2f6ca8;
+  --secondary: #ecf3ff;
+  --secondary-foreground: #2a31d8;
+  --muted: #f2f4f7;
+  --muted-foreground: #667085;
+  --accent: #f2f4f7;
+  --accent-foreground: #1d2939;
+  --destructive: #b42318;
+  --success: #027a48;
+  --border: #e4e7ec;
+  --input: #d0d5dd;
+  --ring: #465fff;
 
-  /* Gráficos: marinho e laranja primeiro (comparação de 2 séries) */
-  --chart-1: #143a5d;
-  --chart-2: #f79c18;
-  --chart-3: #4f7faf;
-  --chart-4: #fdd78a;
-  --chart-5: #8fa3b8;
+  /* Gráficos: azul e azul-claro primeiro (2 séries; par validado para daltonismo) */
+  --chart-1: #465fff;
+  --chart-2: #86a4ff;
+  --chart-3: #f79c18;
+  --chart-4: #1baf7a;
+  --chart-5: #98a2b3;
   /* Séries de gráfico por categoria (relatórios). Ordem validada para daltonismo: não reordenar. */
   --serie-1: #2a78d6;
   --serie-2: #eb6834;
@@ -121,27 +124,15 @@
 
   --radius: 0.75rem;
 
-  /* Menu lateral marinho; item ativo com destaque laranja */
-  --sidebar: #143a5d;
-  --sidebar-foreground: #e3eaf2;
-  --sidebar-primary: #f79c18;
-  --sidebar-primary-foreground: #143a5d;
-  --sidebar-accent: #0c3051;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgb(255 255 255 / 0.1);
-  --sidebar-ring: #f79c18;
-}
-
-/* Menu lateral claro (painel do SuperAdmin): fundo branco, item ativo em marinho suave. */
-.menu-claro {
-  --sidebar: var(--card);
-  --sidebar-foreground: var(--muted-foreground);
-  --sidebar-primary: var(--highlight);
-  --sidebar-primary-foreground: var(--highlight-foreground);
-  --sidebar-accent: var(--primary-soft);
-  --sidebar-accent-foreground: var(--primary);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
+  /* Menu lateral claro (TailAdmin): fundo branco, item ativo em azul suave */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #344054;
+  --sidebar-primary: #465fff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ecf3ff;
+  --sidebar-accent-foreground: #3641f5;
+  --sidebar-border: #e4e7ec;
+  --sidebar-ring: #465fff;
 }
 
 /* Modo escuro: pendente (ver CLAUDE.md). */

@@ -366,7 +366,7 @@ function Banner({ total, meta }: { total: number; meta: number }) {
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
             Relatório de produtos
           </h1>
-          <p className="mt-0.5 max-w-lg text-sm text-primary-foreground/75">
+          <p className="mt-0.5 max-w-lg text-sm text-primary-foreground/85">
             Receita, custos e margem de lucro de cada produto, com gráficos para
             comparar.
           </p>

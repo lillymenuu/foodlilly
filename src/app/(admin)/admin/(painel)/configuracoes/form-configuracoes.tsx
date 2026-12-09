@@ -55,7 +55,7 @@ export function FormConfiguracoes({ inicial }: { inicial: Valores }) {
         </span>
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Pix e WhatsApp</h1>
-          <p className="mt-0.5 max-w-xl text-sm text-primary-foreground/75">
+          <p className="mt-0.5 max-w-xl text-sm text-primary-foreground/85">
             Dados mostrados na tela de Assinatura: o cliente copia a chave, paga pelo banco e envia o comprovante pelo WhatsApp.
           </p>
         </div>

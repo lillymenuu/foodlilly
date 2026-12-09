@@ -248,7 +248,7 @@ export function TelaLancamentos(p: Props) {
             <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
               Gastos e recebimentos
             </h1>
-            <p className="mt-0.5 text-sm text-primary-foreground/75">
+            <p className="mt-0.5 text-sm text-primary-foreground/85">
               Todas as entradas e saídas de dinheiro do negócio.
             </p>
           </div>
@@ -256,7 +256,7 @@ export function TelaLancamentos(p: Props) {
         <div className="relative lg:w-72">
           <label
             htmlFor="conta-atual"
-            className="mb-1 block text-xs font-medium text-primary-foreground/70"
+            className="mb-1 block text-xs font-medium text-primary-foreground/85"
           >
             Conta
           </label>

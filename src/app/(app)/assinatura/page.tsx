@@ -109,7 +109,7 @@ async function Conteudo() {
           <p
             className={cn(
               "mt-0.5 text-sm",
-              vencido ? "text-foreground/80" : "text-primary-foreground/75",
+              vencido ? "text-foreground/80" : "text-primary-foreground/85",
             )}
           >
             {status.texto}

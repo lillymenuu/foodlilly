@@ -36,7 +36,7 @@ export function TelaPagamentos({ pagamentos }: { pagamentos: PagamentoAdmin[] })
           </span>
           <div className="min-w-0">
             <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Pagamentos</h1>
-            <p className="mt-0.5 max-w-xl text-sm text-primary-foreground/75">
+            <p className="mt-0.5 max-w-xl text-sm text-primary-foreground/85">
               Pix recebidos e registrados na liberação do acesso. Para registrar um novo, use Clientes → ⋮ → Registrar pagamento.
             </p>
           </div>

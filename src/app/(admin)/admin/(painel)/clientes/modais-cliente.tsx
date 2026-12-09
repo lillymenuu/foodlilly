@@ -194,7 +194,7 @@ export function ModalPagamento({
                     )}
                   >
                     <span className="text-sm font-semibold">{p.nome}</span>
-                    <span className={cn("text-xs", plano === p.chave ? "text-primary-foreground/75" : "text-muted-foreground")}>
+                    <span className={cn("text-xs", plano === p.chave ? "text-primary-foreground/85" : "text-muted-foreground")}>
                       {formatarMoeda(p.preco)}/mês
                     </span>
                   </button>

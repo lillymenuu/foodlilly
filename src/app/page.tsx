@@ -172,7 +172,7 @@ export default function Home() {
                 lucro de verdade.
               </span>
             </h1>
-            <p className="max-w-xl text-lg leading-relaxed text-primary-foreground/80 animate-in fade-in slide-in-from-bottom-3 duration-700 [animation-delay:120ms] [animation-fill-mode:both]">
+            <p className="max-w-xl text-lg leading-relaxed text-primary-foreground/85 animate-in fade-in slide-in-from-bottom-3 duration-700 [animation-delay:120ms] [animation-fill-mode:both]">
               O foodlilly junta ingredientes, embalagem, mão de obra, custos
               fixos e taxas de cada produto e mostra o preço que garante a sua
               margem, no balcão e nos apps de entrega.
@@ -186,7 +186,7 @@ export default function Home() {
                 Já tenho conta · Entrar
               </Link>
             </div>
-            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-primary-foreground/70">
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-primary-foreground/85">
               {[
                 `${DIAS_TESTE_GRATIS} dias grátis`,
                 "Sem cartão de crédito",
@@ -243,7 +243,7 @@ export default function Home() {
             </Revelar>
             <Revelar atraso={150}>
               <article className="flex h-full flex-col gap-5 rounded-3xl bg-primary p-6 text-primary-foreground shadow-2xl shadow-primary/30 sm:p-8">
-                <p className="text-xs font-bold tracking-wider text-highlight uppercase">
+                <p className="text-xs font-bold tracking-wider text-highlight-soft uppercase">
                   A conta completa
                 </p>
                 <BarraConta itens={CUSTOS_ESQUECIDOS} escura />
@@ -253,7 +253,7 @@ export default function Home() {
                       key={c.rotulo}
                       className="flex items-center justify-between gap-2"
                     >
-                      <span className="flex items-center gap-2 text-primary-foreground/80">
+                      <span className="flex items-center gap-2 text-primary-foreground/85">
                         <c.icone className="size-4 text-highlight" />
                         {c.rotulo}
                       </span>
@@ -262,10 +262,10 @@ export default function Home() {
                   ))}
                 </ul>
                 <div className="mt-auto flex items-end justify-between rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
-                  <span className="text-sm text-primary-foreground/80">
+                  <span className="text-sm text-primary-foreground/85">
                     Lucro de verdade
                   </span>
-                  <span className="text-3xl font-bold text-highlight tabular-nums">
+                  <span className="text-3xl font-bold text-highlight-soft tabular-nums">
                     {reais(lucroReal)}
                   </span>
                 </div>
@@ -567,7 +567,7 @@ export default function Home() {
             <h2 className="max-w-2xl text-3xl font-bold tracking-tight sm:text-5xl">
               Descubra hoje quanto você lucra de verdade
             </h2>
-            <p className="max-w-xl text-primary-foreground/80">
+            <p className="max-w-xl text-primary-foreground/85">
               Comece com os seus produtos de verdade. Em poucos minutos você
               sabe se o seu preço paga as contas.
             </p>
@@ -696,7 +696,7 @@ function MockupFicha() {
               <p
                 className={
                   i === 2
-                    ? "text-[11px] text-primary-foreground/70"
+                    ? "text-[11px] text-primary-foreground/85"
                     : "text-[11px] text-muted-foreground"
                 }
               >

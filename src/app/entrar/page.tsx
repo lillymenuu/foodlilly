@@ -25,7 +25,7 @@ export default function Page({ searchParams }: PageProps<"/entrar">) {
               <br />
               de volta!
             </h2>
-            <p className="max-w-xs text-primary-foreground/80">
+            <p className="max-w-xs text-primary-foreground/85">
               Seus preços, custos e fichas técnicas estão esperando por você.
             </p>
             <ul className="mt-2 flex flex-col gap-2 text-sm text-primary-foreground/85">
@@ -41,7 +41,7 @@ export default function Page({ searchParams }: PageProps<"/entrar">) {
               ))}
             </ul>
           </div>
-          <p className="text-sm text-primary-foreground/80 md:hidden">
+          <p className="text-sm text-primary-foreground/85 md:hidden">
             Bem-vindo de volta!
           </p>
         </>
