@@ -1,3 +1,6 @@
+import { paisPorCodigo } from "@/lib/cadastro";
+import { ESTADOS, ufDoTelefone } from "@/lib/ddd";
+
 import type { Cliente, PagamentoAdmin } from "./tipos";
 
 /** "2026-12-09" no horário de Brasília. */
@@ -77,7 +80,9 @@ export function indicadores(clientes: Cliente[], pags: PagamentoAdmin[]) {
     (c) =>
       !c.isento &&
       c.negocioId &&
-      (pagaram.has(c.negocioId) || !c.testeAte || new Date(c.testeAte) <= agora),
+      (pagaram.has(c.negocioId) ||
+        !c.testeAte ||
+        new Date(c.testeAte) <= agora),
   );
   const convertidos = decididos.filter((c) => pagaram.has(c.negocioId!)).length;
 
@@ -93,6 +98,7 @@ export function indicadores(clientes: Cliente[], pags: PagamentoAdmin[]) {
 
   return {
     total: clientes.length,
+    porRegiao: clientesPorRegiao(clientes),
     testesAcabando,
     hoje: contarEntre(hoje, hoje),
     semana,
@@ -116,3 +122,161 @@ export function indicadores(clientes: Cliente[], pags: PagamentoAdmin[]) {
 }
 
 export type Indicadores = ReturnType<typeof indicadores>;
+
+// ------------------------------------------------------------- Clientes por região
+
+export type Regiao = {
+  chave: string;
+  /** Sigla do estado, código do país ou "?" (sem telefone). */
+  sigla: string;
+  nome: string;
+  clientes: number;
+  fracao: number;
+};
+
+/**
+ * Clientes por estado, pelo DDD do telefone; de fora do Brasil, pelo país.
+ * Os 6 maiores aparecem; o resto vira "Outros".
+ */
+export function clientesPorRegiao(clientes: Cliente[], maximo = 6): Regiao[] {
+  const contagem = new Map<string, Omit<Regiao, "fracao">>();
+  for (const c of clientes) {
+    let chave: string;
+    let sigla: string;
+    let nome: string;
+    if (!c.telefone) {
+      [chave, sigla, nome] = ["sem", "?", "Sem telefone"];
+    } else if (c.pais !== "BR") {
+      [chave, sigla, nome] = [
+        `pais-${c.pais}`,
+        c.pais,
+        paisPorCodigo(c.pais).nome,
+      ];
+    } else {
+      const uf = ufDoTelefone(c.telefone);
+      [chave, sigla, nome] = uf
+        ? [uf, uf, ESTADOS[uf]]
+        : ["ddd", "?", "DDD não identificado"];
+    }
+    const atual = contagem.get(chave);
+    if (atual) atual.clientes++;
+    else contagem.set(chave, { chave, sigla, nome, clientes: 1 });
+  }
+
+  const ordenadas = [...contagem.values()].sort(
+    (a, b) => b.clientes - a.clientes || a.nome.localeCompare(b.nome, "pt-BR"),
+  );
+  const lista =
+    ordenadas.length > maximo
+      ? [
+          ...ordenadas.slice(0, maximo - 1),
+          {
+            chave: "outros",
+            sigla: "+",
+            nome: `Outros (${ordenadas.length - maximo + 1})`,
+            clientes: ordenadas
+              .slice(maximo - 1)
+              .reduce((s, r) => s + r.clientes, 0),
+          },
+        ]
+      : ordenadas;
+  const total = clientes.length || 1;
+  return lista.map((r) => ({ ...r, fracao: r.clientes / total }));
+}
+
+// ------------------------------------------------------------------------ Avisos
+
+export type AvisoAdmin = {
+  id: string;
+  tipo: "novo" | "teste" | "vencido";
+  titulo: string;
+  descricao: string;
+  /** Quando o aviso surgiu (ISO): decide o que ainda não foi visto. */
+  quando: string;
+  /** "há 2 h", "ontem"... */
+  tempo: string;
+  href: string;
+};
+
+const DIA = 86_400_000;
+
+function tempoDesde(d: Date, agora: Date) {
+  const min = Math.max(0, Math.round((agora.getTime() - d.getTime()) / 60_000));
+  if (min < 1) return "agora";
+  if (min < 60) return `há ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const dias = Math.round(h / 24);
+  return dias === 1 ? "ontem" : `há ${dias} dias`;
+}
+
+function faltam(ate: Date, agora: Date) {
+  const h = Math.round((ate.getTime() - agora.getTime()) / 3_600_000);
+  if (h < 24)
+    return h <= 1 ? "acaba em menos de 1 hora" : `acaba em ${h} horas`;
+  const dias = Math.ceil(h / 24);
+  return dias === 1 ? "acaba amanhã" : `acaba em ${dias} dias`;
+}
+
+/**
+ * Avisos do sino do cabeçalho: cadastros das últimas 48 h, testes que acabam
+ * em até 3 dias e acessos que venceram nos últimos 7 dias.
+ */
+export function avisosAdmin(
+  clientes: Cliente[],
+  agora = new Date(),
+): AvisoAdmin[] {
+  const avisos: AvisoAdmin[] = [];
+  const doCliente = (c: Cliente) =>
+    `/admin/clientes?busca=${encodeURIComponent(c.email)}`;
+
+  for (const c of clientes) {
+    const cadastro = new Date(c.cadastroEm);
+    if (agora.getTime() - cadastro.getTime() <= 2 * DIA) {
+      avisos.push({
+        id: `novo-${c.usuarioId}`,
+        tipo: "novo",
+        titulo: `${c.nome} se cadastrou`,
+        descricao: "Começou o teste grátis",
+        quando: c.cadastroEm,
+        tempo: tempoDesde(cadastro, agora),
+        href: doCliente(c),
+      });
+    }
+    if (!c.ate) continue;
+    const ate = new Date(c.ate);
+    if (c.situacao === "teste" && ate.getTime() - agora.getTime() <= 3 * DIA) {
+      const inicio = new Date(
+        Math.max(ate.getTime() - 3 * DIA, cadastro.getTime()),
+      );
+      avisos.push({
+        id: `teste-${c.usuarioId}-${c.ate}`,
+        tipo: "teste",
+        titulo: `Teste de ${c.nome}`,
+        descricao: `${faltam(ate, agora)}: bom momento para chamar`,
+        quando: inicio.toISOString(),
+        tempo: tempoDesde(inicio, agora),
+        href: doCliente(c),
+      });
+    }
+    if (
+      c.situacao === "expirado" &&
+      ate <= agora &&
+      agora.getTime() - ate.getTime() <= 7 * DIA
+    ) {
+      avisos.push({
+        id: `vencido-${c.usuarioId}-${c.ate}`,
+        tipo: "vencido",
+        titulo: `Acesso de ${c.nome} venceu`,
+        descricao: c.pagamentos
+          ? "Assinatura não renovada"
+          : "Teste acabou sem assinatura",
+        quando: c.ate,
+        tempo: tempoDesde(ate, agora),
+        href: doCliente(c),
+      });
+    }
+  }
+
+  return avisos.sort((a, b) => b.quando.localeCompare(a.quando)).slice(0, 20);
+}

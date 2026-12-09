@@ -132,6 +132,18 @@
   --sidebar-ring: #f79c18;
 }
 
+/* Menu lateral claro (painel do SuperAdmin): fundo branco, item ativo em marinho suave. */
+.menu-claro {
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--muted-foreground);
+  --sidebar-primary: var(--highlight);
+  --sidebar-primary-foreground: var(--highlight-foreground);
+  --sidebar-accent: var(--primary-soft);
+  --sidebar-accent-foreground: var(--primary);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
 /* Modo escuro: pendente (ver CLAUDE.md). */
 
 /* Brilho que passa devagar (margem Ótima/Excelente). Parado para quem prefere menos movimento. */

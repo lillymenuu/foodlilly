@@ -26,10 +26,16 @@ import {
   GraficoCadastros,
   GraficoEvolucao,
 } from "@/app/(admin)/admin/_componentes/graficos-admin";
+import { CardRegioes } from "@/app/(admin)/admin/_componentes/card-regioes";
 import { SeloSituacao } from "@/app/(admin)/admin/_componentes/selo-situacao";
 import { carregarClientes } from "@/app/(admin)/admin/dados";
 import { indicadores } from "@/app/(admin)/admin/indicadores";
-import { dataHora, linkWhatsapp, telefoneTexto, type Cliente } from "@/app/(admin)/admin/tipos";
+import {
+  dataHora,
+  linkWhatsapp,
+  telefoneTexto,
+  type Cliente,
+} from "@/app/(admin)/admin/tipos";
 
 export default function Page() {
   return (
@@ -104,7 +110,9 @@ async function VisaoGeral() {
           icone={UserX}
           rotulo="Vencidos"
           valor={n.vencidos.toLocaleString("pt-BR")}
-          detalhe={n.bloqueados ? `+ ${n.bloqueados} bloqueado(s)` : "sem acesso"}
+          detalhe={
+            n.bloqueados ? `+ ${n.bloqueados} bloqueado(s)` : "sem acesso"
+          }
         />
         <Indicador
           icone={TrendingUp}
@@ -122,7 +130,12 @@ async function VisaoGeral() {
         <CardConversao conversao={n.conversao} emTeste={n.emTeste} />
       </div>
 
-      <GraficoEvolucao evolucao={n.evolucao} />
+      <div className="grid gap-6 xl:grid-cols-3">
+        <div className="xl:col-span-2">
+          <GraficoEvolucao evolucao={n.evolucao} />
+        </div>
+        <CardRegioes regioes={n.porRegiao} total={n.total} />
+      </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <CadastrosRecentes clientes={clientes.slice(0, 8)} />
@@ -186,10 +199,16 @@ function Indicador({
           <span
             className={cn(
               "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
-              sobe ? "bg-success/12 text-success" : "bg-destructive/10 text-destructive",
+              sobe
+                ? "bg-success/12 text-success"
+                : "bg-destructive/10 text-destructive",
             )}
           >
-            {sobe ? <TrendingUp className="size-3.5" /> : <TrendingDown className="size-3.5" />}
+            {sobe ? (
+              <TrendingUp className="size-3.5" />
+            ) : (
+              <TrendingDown className="size-3.5" />
+            )}
             {`${sobe ? "+" : ""}${(variacao * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`}
           </span>
         )}
@@ -222,7 +241,9 @@ function CadastrosRecentes({ clientes }: { clientes: Cliente[] }) {
       <div className="flex items-center justify-between gap-3 p-5 pb-3 sm:px-6">
         <div>
           <h2 className="font-semibold">Cadastros recentes</h2>
-          <p className="text-sm text-muted-foreground">Os últimos clientes que entraram</p>
+          <p className="text-sm text-muted-foreground">
+            Os últimos clientes que entraram
+          </p>
         </div>
         <Link
           href="/admin/clientes"
@@ -233,15 +254,21 @@ function CadastrosRecentes({ clientes }: { clientes: Cliente[] }) {
         </Link>
       </div>
       {clientes.length === 0 ? (
-        <p className="px-6 pb-8 text-sm text-muted-foreground">Nenhum cadastro ainda.</p>
+        <p className="px-6 pb-8 text-sm text-muted-foreground">
+          Nenhum cadastro ainda.
+        </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-y text-left text-xs text-muted-foreground">
                 <th className="px-5 py-2.5 font-medium sm:px-6">Cliente</th>
-                <th className="hidden px-3 py-2.5 font-medium md:table-cell">Telefone</th>
-                <th className="hidden px-3 py-2.5 font-medium sm:table-cell">Cadastro</th>
+                <th className="hidden px-3 py-2.5 font-medium md:table-cell">
+                  Telefone
+                </th>
+                <th className="hidden px-3 py-2.5 font-medium sm:table-cell">
+                  Cadastro
+                </th>
                 <th className="px-5 py-2.5 font-medium sm:px-6">Situação</th>
               </tr>
             </thead>
@@ -253,7 +280,9 @@ function CadastrosRecentes({ clientes }: { clientes: Cliente[] }) {
                       <AvatarCliente nome={c.nome} />
                       <div className="min-w-0">
                         <p className="truncate font-medium">{c.nome}</p>
-                        <p className="truncate text-xs text-muted-foreground">{c.email}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {c.email}
+                        </p>
                       </div>
                     </div>
                   </td>
@@ -303,7 +332,10 @@ function TestesAcabando({ clientes }: { clientes: Cliente[] }) {
               `Olá, ${c.nome.split(" ")[0]}! Aqui é do foodlilly. Seu teste grátis termina em breve. Posso te ajudar a escolher um plano?`,
             );
             return (
-              <li key={c.usuarioId} className="flex items-center gap-3 px-5 py-3 sm:px-6">
+              <li
+                key={c.usuarioId}
+                className="flex items-center gap-3 px-5 py-3 sm:px-6"
+              >
                 <AvatarCliente nome={c.nome} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{c.nome}</p>
