@@ -67,11 +67,11 @@ export function MenuAdmin({ pathname = "" }: { pathname?: string }) {
 
   return (
     <Sidebar collapsible="icon" tema="menu-claro">
-      <SidebarHeader className="h-16 justify-center border-b border-sidebar-border">
+      <SidebarHeader className="h-16 justify-center">
         <Link
           href="/admin"
           onClick={fechar}
-          className="flex items-center gap-2 px-1"
+          className="flex items-center gap-2 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
             <ChefHat className="size-5" />
