@@ -461,7 +461,8 @@ export const TIPOS_ITEM_FICHA = [
 /**
  * Composição de uma ficha. Só uma referência é preenchida, conforme o tipo:
  * ingrediente/embalagem -> insumo (quantidade na unidade do insumo);
- * receita/produto -> ficha (quantidade em gramas);
+ * receita/produto -> ficha (quantidade em gramas, ou em unidades com `em_unidades`:
+ *   1 unidade = peso total ÷ rendimento da ficha vinculada);
  * mao_obra -> funcionário e equipamento -> equipamento (quantidade em minutos).
  * Excluir o item referenciado remove a linha da composição (cascade).
  */
@@ -486,6 +487,7 @@ export const fichaItens = pgTable(
       onDelete: "cascade",
     }),
     quantidade: numeric({ precision: 12, scale: 3, mode: "number" }).notNull(),
+    emUnidades: boolean("em_unidades").notNull().default(false),
     ordem: integer().notNull().default(0),
   },
   (t) => [

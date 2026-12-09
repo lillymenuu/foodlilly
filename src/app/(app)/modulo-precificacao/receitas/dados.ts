@@ -29,6 +29,7 @@ import { custosUnitarios } from "../insumos/tipos";
 import {
   calcularTodas,
   dependentesDe,
+  gramasPorUnidadeFicha,
   type Contexto,
   type FichaBase,
   type TipoFicha,
@@ -172,6 +173,7 @@ export async function listarFichas(negocioId: string): Promise<FichaBase[]> {
         funcionarioId: fichaItens.funcionarioId,
         equipamentoId: fichaItens.equipamentoId,
         quantidade: fichaItens.quantidade,
+        emUnidades: fichaItens.emUnidades,
         ordem: fichaItens.ordem,
       })
       .from(fichaItens)
@@ -187,7 +189,12 @@ export async function listarFichas(negocioId: string): Promise<FichaBase[]> {
     if (!refId) continue;
     porFicha.set(i.fichaId, [
       ...(porFicha.get(i.fichaId) ?? []),
-      { tipo: i.tipo as TipoItem, refId, quantidade: i.quantidade },
+      {
+        tipo: i.tipo as TipoItem,
+        refId,
+        quantidade: i.quantidade,
+        ...(i.emUnidades && { emUnidades: true }),
+      },
     ]);
   }
 
@@ -283,6 +290,7 @@ export async function montarEditor(
         custoTotal: r.custoTotal,
         cmvTotal: r.cmvTotal,
         pesoTotalG: f.pesoTotalG,
+        rendimento: f.rendimento,
       };
     });
 
@@ -309,7 +317,15 @@ export async function montarEditor(
                   (i.tipo === "receita" || i.tipo === "produto") &&
                   i.refId === ficha.id,
               )
-              .reduce((s, i) => s + i.quantidade, 0),
+              // Em unidades: convertidas pelo peso de 1 unidade (0 se a ficha não tem peso).
+              .reduce(
+                (s, i) =>
+                  s +
+                  (i.emUnidades
+                    ? i.quantidade * (gramasPorUnidadeFicha(ficha) ?? 0)
+                    : i.quantidade),
+                0,
+              ),
           };
         })
         // Produtos primeiro, depois receitas; dentro de cada grupo, por nome.

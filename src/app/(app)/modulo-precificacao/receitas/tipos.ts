@@ -92,5 +92,10 @@ export type DadosFicha = {
   margem: number | null;
   margemRevenda: number | null;
   modoPreparo: string[];
-  itens: { tipo: TipoItem; refId: string; quantidade: number }[];
+  itens: {
+    tipo: TipoItem;
+    refId: string;
+    quantidade: number;
+    emUnidades?: boolean;
+  }[];
 };

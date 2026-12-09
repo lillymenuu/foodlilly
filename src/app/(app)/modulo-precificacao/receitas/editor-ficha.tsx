@@ -58,6 +58,7 @@ import { duplicarFicha, excluirFicha, salvarFicha } from "./actions";
 import {
   calcularFicha,
   classificarMargem,
+  gramasPorUnidadeFicha,
   type Contexto,
   type EquipamentoRef,
   type FichaBase,
@@ -337,6 +338,8 @@ export function EditorFicha(props: PropsEditor) {
           nome: f.nome,
           grupo: INFO_TIPO[f.tipo].titulo,
           unidade: "g",
+          rendimento: f.rendimento,
+          gramasPorUnidade: gramasPorUnidadeFicha(f),
           detalhe: f.pesoTotalG
             ? `${f.pesoTotalG.toLocaleString("pt-BR")} g · ${formatarMoeda(f.custoTotal)}`
             : undefined,
@@ -367,17 +370,23 @@ export function EditorFicha(props: PropsEditor) {
     item: TipoItem,
     refId: string,
     quantidade: number,
+    emUnidades: boolean,
     indice?: number,
   ) {
+    const novo = {
+      tipo: item,
+      refId,
+      quantidade,
+      ...(emUnidades && { emUnidades: true }),
+    };
     setEstado((e) => {
       const itens = [...e.itens];
       const existente = itens.findIndex(
         (i, n) => n !== indice && i.tipo === item && i.refId === refId,
       );
-      if (indice != null) itens[indice] = { tipo: item, refId, quantidade };
-      else if (existente >= 0)
-        itens[existente] = { tipo: item, refId, quantidade };
-      else itens.push({ tipo: item, refId, quantidade });
+      if (indice != null) itens[indice] = novo;
+      else if (existente >= 0) itens[existente] = novo;
+      else itens.push(novo);
       return { ...e, itens };
     });
     setModal(null);
@@ -1320,8 +1329,14 @@ export function EditorFicha(props: PropsEditor) {
           categoriasInsumo={props.categoriasInsumo}
           atual={modal.indice != null ? estado.itens[modal.indice] : undefined}
           onFechar={() => setModal(null)}
-          onConfirmar={(refId, quantidade) =>
-            confirmarItem(modal.item, refId, quantidade, modal.indice)
+          onConfirmar={(refId, quantidade, emUnidades) =>
+            confirmarItem(
+              modal.item,
+              refId,
+              quantidade,
+              emUnidades,
+              modal.indice,
+            )
           }
         />
       )}

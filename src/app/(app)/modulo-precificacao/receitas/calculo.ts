@@ -24,7 +24,13 @@ export type TipoItem =
   | "mao_obra"
   | "equipamento";
 
-export type ItemFicha = { tipo: TipoItem; refId: string; quantidade: number };
+export type ItemFicha = {
+  tipo: TipoItem;
+  refId: string;
+  quantidade: number;
+  /** Receita/produto vinculado em unidades (rendimento da ficha), não em gramas. */
+  emUnidades?: boolean;
+};
 
 export type FichaBase = {
   id: string;
@@ -82,7 +88,31 @@ export type ResumoRef = {
   custoTotal: number;
   cmvTotal: number;
   pesoTotalG: number | null;
+  rendimento: number;
 };
+
+/**
+ * Parte da ficha vinculada usada pelo item (1 = ela inteira), ou null sem como calcular.
+ * Em unidades: quantidade ÷ rendimento; em gramas: quantidade ÷ peso total.
+ */
+export function fracaoDaRef(
+  item: Pick<ItemFicha, "quantidade" | "emUnidades">,
+  ref: { pesoTotalG: number | null; rendimento: number },
+) {
+  if (item.emUnidades)
+    return ref.rendimento > 0 ? item.quantidade / ref.rendimento : null;
+  return ref.pesoTotalG ? item.quantidade / ref.pesoTotalG : null;
+}
+
+/** Peso de 1 unidade da ficha (peso total ÷ rendimento), quando há peso total. */
+export function gramasPorUnidadeFicha(ref: {
+  pesoTotalG: number | null;
+  rendimento: number;
+}) {
+  return ref.pesoTotalG && ref.rendimento > 0
+    ? ref.pesoTotalG / ref.rendimento
+    : null;
+}
 
 export type ItemCalculado = ItemFicha & {
   nome: string;
@@ -160,12 +190,15 @@ export function calcularFicha(
       const ref = refs(item.refId);
       if (ref) {
         nome = ref.nome;
-        detalhe = `${qtd(item.quantidade)} g`;
-        const fracao = ref.pesoTotalG ? item.quantidade / ref.pesoTotalG : 0;
-        custo = ref.custoTotal * fracao;
-        cmvTotal += ref.cmvTotal * fracao;
-        valido = Boolean(ref.pesoTotalG);
-        if (!ref.pesoTotalG) detalhe += " · ficha sem peso total";
+        const porUn = gramasPorUnidadeFicha(ref);
+        detalhe = item.emUnidades
+          ? `${qtd(item.quantidade)} un.${porUn ? ` (≈ ${qtd(Math.round(item.quantidade * porUn * 10) / 10)} g)` : ""}`
+          : `${qtd(item.quantidade)} g`;
+        const fracao = fracaoDaRef(item, ref);
+        custo = ref.custoTotal * (fracao ?? 0);
+        cmvTotal += ref.cmvTotal * (fracao ?? 0);
+        valido = fracao !== null;
+        if (fracao === null) detalhe += " · ficha sem peso total";
       }
     } else if (item.tipo === "mao_obra") {
       const f = ctx.funcionarios.get(item.refId);
@@ -320,6 +353,7 @@ export function calcularTodas(fichas: FichaBase[], ctx: Contexto) {
       custoTotal: r.custoTotal,
       cmvTotal: r.cmvTotal,
       pesoTotalG: f.pesoTotalG,
+      rendimento: f.rendimento,
     };
   };
 

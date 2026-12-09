@@ -83,7 +83,8 @@ export type FichaNutricao = {
   id: string;
   nome: string;
   pesoTotalG: number | null;
-  itens: { tipo: string; refId: string; quantidade: number }[];
+  rendimento: number;
+  itens: { tipo: string; refId: string; quantidade: number; emUnidades?: boolean }[];
 };
 
 export type Pendencia =
@@ -141,8 +142,16 @@ export function calcularNutricaoTodas(
         const r = calcular(item.refId);
         if (!ref || !r) continue;
         for (const p of r.pendencias) pendente(p);
-        if (!ref.pesoTotalG) continue; // já listada como pendência dela
-        total = somar(total, r.total, item.quantidade / ref.pesoTotalG);
+        // Em unidades: quantidade ÷ rendimento; em gramas: ÷ peso total (sem ele, já é pendência dela).
+        const fracao = item.emUnidades
+          ? ref.rendimento > 0
+            ? item.quantidade / ref.rendimento
+            : null
+          : ref.pesoTotalG
+            ? item.quantidade / ref.pesoTotalG
+            : null;
+        if (fracao === null) continue;
+        total = somar(total, r.total, fracao);
       }
       // Embalagens, mão de obra e equipamentos não têm valor nutricional.
     }

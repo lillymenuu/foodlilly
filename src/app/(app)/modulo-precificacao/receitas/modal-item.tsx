@@ -22,7 +22,17 @@ export type OpcaoItem = {
   grupo: string;
   unidade: string;
   aviso?: string;
+  /** Receita/produto: rendimento e peso de 1 unidade (para a opção Unidade). */
+  rendimento?: number;
+  gramasPorUnidade?: number | null;
 };
+
+const arredondar = (n: number, casas: number) => {
+  const f = 10 ** casas;
+  return Math.round(n * f) / f;
+};
+const qtd = (n: number) =>
+  n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
 export const ROTULO_ITEM: Record<
   TipoItem,
@@ -69,9 +79,9 @@ export function ModalItem({
   opcoes: OpcaoItem[];
   /** Para cadastrar um insumo novo sem sair da ficha (ingrediente e embalagem). */
   categoriasInsumo?: CategoriaInsumo[];
-  atual?: { refId: string; quantidade: number };
+  atual?: { refId: string; quantidade: number; emUnidades?: boolean };
   onFechar: () => void;
-  onConfirmar: (refId: string, quantidade: number) => void;
+  onConfirmar: (refId: string, quantidade: number, emUnidades: boolean) => void;
 }) {
   const r = ROTULO_ITEM[tipo];
   const [busca, setBusca] = useState("");
@@ -84,6 +94,8 @@ export function ModalItem({
   // Insumo recém-criado: aparece na lista antes de a página atualizar.
   const [criado, setCriado] = useState<OpcaoItem>();
   const ehInsumo = tipo === "ingrediente" || tipo === "embalagem";
+  const ehFicha = tipo === "receita" || tipo === "produto";
+  const [emUnidades, setEmUnidades] = useState(Boolean(atual?.emUnidades));
 
   const todas =
     criado && !opcoes.some((o) => o.id === criado.id)
@@ -95,6 +107,35 @@ export function ModalItem({
     : todas;
   const grupos = [...new Set(filtradas.map((o) => o.grupo))];
   const escolhida = todas.find((o) => o.id === selecionado);
+  const porUnidade = escolhida?.gramasPorUnidade ?? null;
+
+  /** Troca gramas ⇄ unidades, convertendo o valor digitado quando dá (há peso de 1 unidade). */
+  function trocarMedida(unidades: boolean) {
+    if (unidades === emUnidades) return;
+    setEmUnidades(unidades);
+    const n = paraNumero(quantidade);
+    if (porUnidade && n != null && !Number.isNaN(n) && n > 0)
+      setQuantidade(
+        paraTexto(
+          unidades
+            ? arredondar(n / porUnidade, 2)
+            : arredondar(n * porUnidade, 1),
+        ),
+      );
+  }
+
+  const n = paraNumero(quantidade);
+  const valorOk = n != null && !Number.isNaN(n) && n > 0;
+  const dicaFicha =
+    !ehFicha || !escolhida
+      ? undefined
+      : emUnidades
+        ? porUnidade
+          ? `1 un. ≈ ${qtd(porUnidade)} g${valorOk ? ` · ${qtd(n)} un. ≈ ${qtd(n * porUnidade)} g` : ""} (rende ${qtd(escolhida.rendimento ?? 1)} un.)`
+          : `A ficha rende ${qtd(escolhida.rendimento ?? 1)} un.; informe o peso total dela para ver os gramas.`
+        : porUnidade && valorOk
+          ? `≈ ${qtd(n / porUnidade)} un. (1 un. ≈ ${qtd(porUnidade)} g)`
+          : undefined;
 
   function enviar() {
     const e: Record<string, string> = {};
@@ -107,7 +148,7 @@ export function ModalItem({
       setErros(e);
       return;
     }
-    onConfirmar(selecionado, n);
+    onConfirmar(selecionado, n, ehFicha && emUnidades);
   }
 
   return (
@@ -218,13 +259,48 @@ export function ModalItem({
         </div>
       )}
 
+      {ehFicha && (
+        <div className="flex flex-col gap-2">
+          <span id="item-medida" className="text-sm font-medium">
+            Unidade
+          </span>
+          <div
+            role="radiogroup"
+            aria-labelledby="item-medida"
+            className="inline-flex self-start rounded-lg bg-muted p-1"
+          >
+            {(
+              [
+                [false, "Gramas"],
+                [true, "Unidade"],
+              ] as const
+            ).map(([valor, rotulo]) => (
+              <button
+                key={rotulo}
+                type="button"
+                role="radio"
+                aria-checked={emUnidades === valor}
+                onClick={() => trocarMedida(valor)}
+                className={cn(
+                  "rounded-md px-4 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  emUnidades === valor &&
+                    "bg-card text-primary shadow-sm ring-1 ring-foreground/10 hover:text-primary",
+                )}
+              >
+                {rotulo}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <CampoModal
         id="item-quantidade"
-        rotulo={r.quantidade}
+        rotulo={ehFicha && emUnidades ? "Quantidade (unidades)" : r.quantidade}
         descricao={
-          escolhida && (tipo === "ingrediente" || tipo === "embalagem")
+          escolhida && ehInsumo
             ? `Na unidade do insumo: ${escolhida.unidade}.`
-            : undefined
+            : dicaFicha
         }
         erro={erros.quantidade}
       >
@@ -232,12 +308,14 @@ export function ModalItem({
           id="item-quantidade"
           inputMode="decimal"
           sufixo={
-            escolhida?.unidade ??
-            (tipo === "mao_obra" || tipo === "equipamento"
-              ? "min"
-              : tipo === "receita" || tipo === "produto"
-                ? "g"
-                : undefined)
+            ehFicha
+              ? emUnidades
+                ? "un."
+                : "g"
+              : (escolhida?.unidade ??
+                (tipo === "mao_obra" || tipo === "equipamento"
+                  ? "min"
+                  : undefined))
           }
           value={quantidade}
           onChange={(e) => {

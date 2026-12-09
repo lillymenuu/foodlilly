@@ -1,0 +1,1 @@
+ALTER TABLE "ficha_itens" ADD COLUMN "em_unidades" boolean DEFAULT false NOT NULL;

@@ -89,6 +89,7 @@ const esquemaFicha = z.object({
           .number()
           .positive("A quantidade deve ser maior que zero.")
           .max(10_000_000),
+        emUnidades: z.boolean().optional(),
       }),
     )
     .max(LIMITES.itens, `Use no máximo ${LIMITES.itens} itens.`),
@@ -245,6 +246,9 @@ export async function salvarFicha(
       fichaId: novoId,
       tipo: i.tipo,
       quantidade: i.quantidade,
+      // Unidades só fazem sentido para receita/produto vinculado.
+      emUnidades:
+        Boolean(i.emUnidades) && (i.tipo === "receita" || i.tipo === "produto"),
       ordem,
       insumoId:
         i.tipo === "ingrediente" || i.tipo === "embalagem" ? i.refId : null,
