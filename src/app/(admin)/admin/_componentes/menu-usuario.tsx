@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, LoaderCircle, LogOut, Settings } from "lucide-react";
+import { ChevronDown, LoaderCircle, LogOut, Settings, UserRound } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -61,6 +61,13 @@ export function MenuUsuario({
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="gap-2.5 px-2.5 py-2"
+          onClick={() => router.push("/admin/perfil")}
+        >
+          <UserRound />
+          Meu perfil
+        </DropdownMenuItem>
         <DropdownMenuItem
           className="gap-2.5 px-2.5 py-2"
           onClick={() => router.push("/admin/configuracoes")}

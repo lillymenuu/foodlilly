@@ -6,6 +6,7 @@ import {
   ChefHat,
   LayoutDashboard,
   Settings,
+  UserRound,
   Users,
   Wallet,
   type LucideIcon,
@@ -43,6 +44,7 @@ export const NAVEGACAO_ADMIN: { grupo: string; itens: Item[] }[] = [
         titulo: "Pix e WhatsApp",
         icone: Settings,
       },
+      { href: "/admin/perfil", titulo: "Meu perfil", icone: UserRound },
     ],
   },
 ];

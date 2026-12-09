@@ -147,6 +147,7 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 - **Clientes**: busca, filtro por situação, ordem; menu ⋮ com detalhes, registrar pagamento, estender teste, isentar e bloquear/liberar (bloquear pede confirmação).
 - **Pagamento** (`registrarPagamento`): tabela `pagamentos` (plano, valor, meses, data do Pix, `acesso_ate`, origem manual/pix); soma os meses ao vencimento atual se ainda em dia, senão a hoje, sempre no fim do dia de Brasília (`vencimentoApos` em `tipos.ts`, igual na prévia do modal). Excluir pagamento volta o `pago_ate` para o maior `acesso_ate` restante.
 - **Pix e WhatsApp** (`/admin/configuracoes`): dados mostrados na Assinatura.
+- **Meu perfil** (`/admin/perfil`, no menu Sistema e no menu do usuário), no estilo do perfil do TailAdmin: informações pessoais (editar em modal: nome, país, telefone, CPF; e-mail não muda), acesso (forma de entrada, sessões ativas), alterar senha (pelo navegador, como no Perfil do cliente) e "Sair de todos os aparelhos" (`authClient.revokeSessions`). Sem excluir conta nem 2FA.
 - Pendentes: liberação automática pelo webhook do Mercado Pago, aviso de vencimento, acesso por plano.
 
 ## Armadilhas já resolvidas (não repetir)
