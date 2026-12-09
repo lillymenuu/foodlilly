@@ -10,7 +10,6 @@ import {
   obterSessao,
   semAcesso,
 } from "@/lib/negocio-atual";
-import { ehSuperAdmin } from "@/lib/superadmin";
 
 /** Menu lateral com o usuário logado (sem sessão, vai para o login). */
 export async function SidebarSessao() {
@@ -26,7 +25,6 @@ export async function SidebarSessao() {
           email: sessao.user.email,
           negocio: negocio.nome,
         }}
-        superAdmin={ehSuperAdmin(sessao.user.email)}
       />
       {vencido && <BloqueioVencido />}
     </>

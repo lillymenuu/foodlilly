@@ -8,14 +8,18 @@ import {
 } from "@/components/ui/sidebar";
 import { exigirSuperAdmin } from "@/lib/superadmin";
 
-import { BuscaAdmin, TituloAdmin } from "./_componentes/cabecalho-admin";
-import { MenuAdmin, MenuAdminAtual } from "./_componentes/menu-admin";
+import { BuscaAdmin, TituloAdmin } from "@/app/(admin)/admin/_componentes/cabecalho-admin";
+import { MenuAdmin, MenuAdminAtual } from "@/app/(admin)/admin/_componentes/menu-admin";
 
-export const metadata: Metadata = { title: "Painel SuperAdmin · foodlilly" };
+export const metadata: Metadata = {
+  title: "Painel SuperAdmin · foodlilly",
+  robots: { index: false, follow: false },
+};
 
 /**
- * Painel do SuperAdmin (dono do sistema). Cada página e ação também chama
- * `exigirSuperAdmin()`: o layout sozinho não protege os dados.
+ * Painel do SuperAdmin (dono do sistema), isolado da área do cliente: login
+ * próprio em /admin/entrar e nenhum link entre os dois. Cada página e ação
+ * também chama `exigirSuperAdmin()`: o layout sozinho não protege os dados.
  */
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (

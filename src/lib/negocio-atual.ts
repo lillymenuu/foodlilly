@@ -10,6 +10,7 @@ import { db } from "@/db";
 import { negocios } from "@/db/schema";
 
 import { auth, DIAS_TESTE } from "./auth";
+import { ehSuperAdmin } from "./papeis";
 
 /**
  * Camada de acesso: quem está logado e qual negócio é dele.
@@ -23,10 +24,14 @@ export const obterSessao = cache(async () => {
   return auth.api.getSession({ headers: await headers() });
 });
 
-/** Usuário logado; sem sessão, vai para o login. */
+/**
+ * Usuário logado da área do cliente; sem sessão, vai para o login. A conta do
+ * SuperAdmin não usa a área do cliente: vai para o painel.
+ */
 export async function obterUsuarioAtual() {
   const sessao = await obterSessao();
   if (!sessao) redirect("/entrar");
+  if (ehSuperAdmin(sessao.user.email)) redirect("/admin");
   return sessao.user;
 }
 

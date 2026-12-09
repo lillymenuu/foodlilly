@@ -22,8 +22,8 @@ import { planoPorChave, PLANOS, type ChavePlano } from "@/config/planos";
 import { paisPorCodigo } from "@/lib/cadastro";
 import { formatarMoeda, mascaraMoeda, paraNumero, paraTexto } from "@/lib/numero-br";
 
-import { estenderTeste, registrarPagamento } from "../actions";
-import { SeloSituacao } from "../_componentes/selo-situacao";
+import { estenderTeste, registrarPagamento } from "@/app/(admin)/admin/actions";
+import { SeloSituacao } from "@/app/(admin)/admin/_componentes/selo-situacao";
 import {
   dataCurta,
   dataHora,
@@ -32,7 +32,7 @@ import {
   type Cliente,
   type PagamentoAdmin,
   vencimentoApos,
-} from "../tipos";
+} from "@/app/(admin)/admin/tipos";
 
 const hojeBR = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });

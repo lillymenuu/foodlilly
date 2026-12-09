@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { planoPorChave } from "@/config/planos";
 import { formatarMoeda } from "@/lib/numero-br";
 
-import { excluirPagamento } from "../actions";
-import { dataCurta, diaParaTexto, type PagamentoAdmin } from "../tipos";
+import { excluirPagamento } from "@/app/(admin)/admin/actions";
+import { dataCurta, diaParaTexto, type PagamentoAdmin } from "@/app/(admin)/admin/tipos";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const nomeMes = (m: string) => `${MESES[+m.slice(5, 7) - 1]} de ${m.slice(0, 4)}`;

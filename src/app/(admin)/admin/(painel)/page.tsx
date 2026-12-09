@@ -25,11 +25,11 @@ import {
   CardConversao,
   GraficoCadastros,
   GraficoEvolucao,
-} from "./_componentes/graficos-admin";
-import { SeloSituacao } from "./_componentes/selo-situacao";
-import { carregarClientes } from "./dados";
-import { indicadores } from "./indicadores";
-import { dataHora, linkWhatsapp, telefoneTexto, type Cliente } from "./tipos";
+} from "@/app/(admin)/admin/_componentes/graficos-admin";
+import { SeloSituacao } from "@/app/(admin)/admin/_componentes/selo-situacao";
+import { carregarClientes } from "@/app/(admin)/admin/dados";
+import { indicadores } from "@/app/(admin)/admin/indicadores";
+import { dataHora, linkWhatsapp, telefoneTexto, type Cliente } from "@/app/(admin)/admin/tipos";
 
 export default function Page() {
   return (

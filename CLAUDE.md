@@ -35,7 +35,7 @@ Paleta definida em `src/app/globals.css` (tokens do tema; usar as classes, nunca
 ## Estrutura das telas
 
 - `src/app/page.tsx`: página inicial pública (landing: topo, lucro de cabeça × de verdade, 3 passos com simulador, recursos, teste de 7 dias, planos, dúvidas). Peças em `src/components/landing/`. Sem números de clientes ou depoimentos inventados.
-- Páginas públicas: `/`, `/entrar`, `/cadastro`, `/termos`, `/privacidade` (lista em `src/proxy.ts`); o resto exige login.
+- Páginas públicas: `/`, `/entrar`, `/cadastro`, `/termos`, `/privacidade` e `/admin/entrar` (lista em `src/proxy.ts`); o resto exige login.
 - `src/app/(app)/`: área logada do cliente, com `layout.tsx` (menu lateral + cabeçalho com breadcrumb)
 - **Navegação: fonte única em `src/config/navegacao.ts`.** Menu lateral (`app-sidebar.tsx`), breadcrumb (`app-breadcrumb.tsx`) e páginas centrais dos módulos (`modulo-hub.tsx`) leem dela. Tela nova = item no config + `page.tsx` na rota.
   - Módulos: Dashboard, Capacitação, Precificar, Estoque, Financeiro, Produção (Beta), Checklists, Modo funcionário, Novidades. Assinatura fica no rodapé do menu.
@@ -129,12 +129,15 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 - **Planos:** fonte única em `src/config/planos.ts` (Gestão Básico R$ 32,32, Gestão Completa R$ 49,99; itens provisórios, acesso de cada plano ainda a definir).
 - **Assinatura (pagamento manual, por enquanto):** o cliente escolhe o plano, copia a chave Pix, paga no banco e envia o comprovante pelo botão do WhatsApp (mensagem pronta com plano e e-mail); o SuperAdmin confere e registra o pagamento. Chave, tipo, recebedor e WhatsApp vêm da tabela `configuracoes` (linha `sistema`, `src/lib/configuracoes.ts`). Peça em `assinatura/pagamento-pix.tsx`.
 - **Bloqueado:** `negocios.bloqueado` vale acima de tudo em `acessoDo()` (situação `bloqueado`); `semAcesso()` = vencido ou bloqueado, e manda para `/assinatura` (só com o botão de falar no WhatsApp).
-- O negócio de demonstração (`00000000-0000-4000-8000-000000000001`, dados do dono) está com `isento = true` e deve ser ligado à conta do dono depois do primeiro cadastro dele.
+- O negócio de demonstração (`00000000-0000-4000-8000-000000000001`, dados do dono) está com `isento = true`. A conta de SuperAdmin não usa a área do cliente: para ligar esse negócio, usar outra conta (outro e-mail) do dono.
 
 ## SuperAdmin (`src/app/(admin)/admin/`)
 
-- Quem é: e-mails em `SUPERADMIN_EMAILS` (vírgula; `.env.local` e Vercel; fora do código porque o repositório é público). `exigirSuperAdmin()` (`src/lib/superadmin.ts`) em **toda** página e action do painel: sem sessão vai para `/entrar`, sem permissão dá 404. O menu do cliente mostra "Painel SuperAdmin" só para esses e-mails.
-- Layout próprio (menu `_componentes/menu-admin.tsx` com `NAVEGACAO_ADMIN`, cabeçalho com busca que abre `/admin/clientes?busca=`). Estrutura inspirada no TailAdmin (indicadores com variação, barras, área, radial, tabela recente), com a paleta do foodlilly.
+- Quem é: e-mails em `SUPERADMIN_EMAILS` (vírgula; `.env.local` e Vercel; fora do código porque o repositório é público), lidos por `ehSuperAdmin` (`src/lib/papeis.ts`).
+- **Isolado da área do cliente:** login próprio em `/admin/entrar` (sem cadastro, sem Google; conta de cliente que tenta entrar é deslogada com aviso), o proxy manda `/admin/*` sem cookie para lá, e não há links entre painel e sistema. A conta de SuperAdmin é **só admin**: `obterUsuarioAtual()` a manda para `/admin` em qualquer tela do cliente; `destinoSeguro` não aceita `/admin` no login do cliente.
+- `exigirSuperAdmin()` (`src/lib/superadmin.ts`) em **toda** página e action do painel: sem sessão vai para `/admin/entrar`, conta de cliente recebe 404.
+- Pastas: telas do painel em `admin/(painel)/` (com o layout do menu); `admin/entrar/` fica fora dele; peças compartilhadas (`actions.ts`, `dados.ts`, `indicadores.ts`, `tipos.ts`, `_componentes/`) em `admin/`, importadas por `@/app/(admin)/admin/...`.
+- Layout próprio (menu `_componentes/menu-admin.tsx` com `NAVEGACAO_ADMIN`, cabeçalho com busca que abre `/admin/clientes?busca=`; sem indexação). Estrutura inspirada no TailAdmin (indicadores com variação, barras, área, radial, tabela recente), com a paleta do foodlilly.
 - **Visão geral** (`/admin`): indicadores (clientes, novos em 7 dias × 7 anteriores, em teste, assinantes, vencidos, recebido no mês × anterior), cadastros por dia (30) ou semana (12), conversão do teste (dos que já terminaram o teste, quantos pagaram; isentos fora), evolução mensal (clientes × assinantes no fim do mês, `--serie-1` × `--serie-2`, validado), cadastros recentes e testes que acabam em 3 dias (link do WhatsApp). Cálculos em `indicadores.ts` (puro), consulta em `dados.ts`.
 - **Clientes**: busca, filtro por situação, ordem; menu ⋮ com detalhes, registrar pagamento, estender teste, isentar e bloquear/liberar (bloquear pede confirmação).
 - **Pagamento** (`registrarPagamento`): tabela `pagamentos` (plano, valor, meses, data do Pix, `acesso_ate`, origem manual/pix); soma os meses ao vencimento atual se ainda em dia, senão a hoje, sempre no fim do dia de Brasília (`vencimentoApos` em `tipos.ts`, igual na prévia do modal). Excluir pagamento volta o `pago_ate` para o maior `acesso_ate` restante.

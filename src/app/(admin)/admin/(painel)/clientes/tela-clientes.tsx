@@ -33,8 +33,8 @@ import { planoPorChave } from "@/config/planos";
 import { formatarMoeda } from "@/lib/numero-br";
 import { iniciais, normalizar } from "@/lib/texto";
 
-import { definirBloqueio, definirIsento } from "../actions";
-import { SeloSituacao } from "../_componentes/selo-situacao";
+import { definirBloqueio, definirIsento } from "@/app/(admin)/admin/actions";
+import { SeloSituacao } from "@/app/(admin)/admin/_componentes/selo-situacao";
 import {
   dataCurta,
   dataHora,
@@ -44,7 +44,7 @@ import {
   type Cliente,
   type PagamentoAdmin,
   type Situacao,
-} from "../tipos";
+} from "@/app/(admin)/admin/tipos";
 import { ModalDetalhes, ModalPagamento, ModalTeste } from "./modais-cliente";
 
 type Filtro = "todos" | Situacao;

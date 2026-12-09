@@ -4,7 +4,11 @@ export function destinoSeguro(v: unknown, padrao = "/dashboard") {
     v.startsWith("/") &&
     !v.startsWith("//") &&
     !v.startsWith("/entrar") &&
-    !v.startsWith("/cadastro")
+    !v.startsWith("/cadastro") &&
+    // O painel do SuperAdmin tem login próprio.
+    v !== "/admin" &&
+    !v.startsWith("/admin/") &&
+    !v.startsWith("/admin?")
     ? v
     : padrao;
 }

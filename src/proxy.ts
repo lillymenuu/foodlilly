@@ -1,8 +1,15 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
-/** Páginas abertas sem login (o resto é área do cliente). */
-const PUBLICAS = ["/", "/entrar", "/cadastro", "/termos", "/privacidade"];
+/** Páginas abertas sem login (o resto é área do cliente ou o painel do SuperAdmin). */
+const PUBLICAS = [
+  "/",
+  "/entrar",
+  "/cadastro",
+  "/termos",
+  "/privacidade",
+  "/admin/entrar",
+];
 
 /**
  * Verificação rápida: sem o cookie de sessão, a área do cliente vai para /entrar.
@@ -13,7 +20,9 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (PUBLICAS.includes(pathname)) return NextResponse.next();
   if (getSessionCookie(request)) return NextResponse.next();
-  const url = new URL("/entrar", request.url);
+  // O painel do SuperAdmin tem login próprio, separado do login do cliente.
+  const painel = pathname === "/admin" || pathname.startsWith("/admin/");
+  const url = new URL(painel ? "/admin/entrar" : "/entrar", request.url);
   url.searchParams.set("voltar", `${pathname}${search}`);
   return NextResponse.redirect(url);
 }

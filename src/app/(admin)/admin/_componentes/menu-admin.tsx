@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ArrowLeftRight,
   ChefHat,
   LayoutDashboard,
   LoaderCircle,
@@ -127,16 +126,6 @@ export function MenuAdmin({
 
       <SidebarFooter className="border-t border-sidebar-border">
         <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip="Voltar ao sistema"
-              render={<Link href="/dashboard" onClick={fechar} />}
-              className="h-10"
-            >
-              <ArrowLeftRight />
-              <span>Voltar ao sistema</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
           {usuario && (
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" tooltip={usuario.nome} className="pr-10">
@@ -175,7 +164,7 @@ function BotaoSair() {
       onClick={async () => {
         setSaindo(true);
         await authClient.signOut();
-        router.replace("/entrar");
+        router.replace("/admin/entrar");
         router.refresh();
       }}
     >

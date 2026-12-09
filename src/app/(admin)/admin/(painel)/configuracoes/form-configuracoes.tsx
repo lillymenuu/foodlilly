@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
-import { ExternalLink, LoaderCircle, MessageCircle, QrCode, Settings } from "lucide-react";
+import { LoaderCircle, MessageCircle, QrCode, Settings } from "lucide-react";
 import { cn } from "cn";
 
 import { CampoModal } from "@/components/cadastro";
@@ -11,7 +10,7 @@ import { notificar } from "@/components/notificacoes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { salvarConfiguracoes } from "../actions";
+import { salvarConfiguracoes } from "@/app/(admin)/admin/actions";
 
 export const TIPOS_PIX = {
   cpf: "CPF",
@@ -134,14 +133,6 @@ export function FormConfiguracoes({ inicial }: { inicial: Valores }) {
               className="h-10"
             />
           </CampoModal>
-          <Link
-            href="/assinatura"
-            target="_blank"
-            className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-primary hover:underline"
-          >
-            Ver a tela de Assinatura
-            <ExternalLink className="size-3.5" />
-          </Link>
           <div className="mt-auto flex justify-end">
             <Button type="submit" size="lg" disabled={!alterado || salvando} className="h-11 w-full sm:w-auto sm:px-8">
               {salvando && <LoaderCircle className="animate-spin" data-icon="inline-start" />}
