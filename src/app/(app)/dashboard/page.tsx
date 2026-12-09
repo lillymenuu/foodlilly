@@ -25,6 +25,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { LarguraTotal } from "@/components/largura-total";
 import { Button } from "@/components/ui/button";
 import { planoPorChave } from "@/config/planos";
 import {
@@ -116,8 +117,7 @@ const servicos: Servico[] = [
 
 export default function DashboardPage() {
   return (
-    // Ocupa toda a largura da área de conteúdo (o layout limita as outras telas a 6xl).
-    <div className="flex w-[calc(100cqw-2rem)] flex-col gap-6 self-center md:w-[calc(100cqw-3rem)] min-[1800px]:gap-8">
+    <LarguraTotal>
       <section className="relative overflow-hidden rounded-2xl bg-primary px-6 py-7 text-primary-foreground sm:px-8 sm:py-8">
         {/* Detalhes decorativos */}
         <div
@@ -181,7 +181,7 @@ export default function DashboardPage() {
           ))}
         </div>
       </section>
-    </div>
+    </LarguraTotal>
   );
 }
 
