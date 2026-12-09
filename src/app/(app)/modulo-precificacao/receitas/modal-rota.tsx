@@ -1,12 +1,16 @@
 "use client";
 
-import { createContext, use, useCallback, useRef } from "react";
+import { createContext, use, useCallback, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { X } from "lucide-react";
+import { toast } from "sonner";
 
+import { notificar } from "@/components/notificacoes";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 import { BASE } from "./tipos";
+
+const AVISO_DESCARTAR = "descartar-ficha";
 
 type EmModal = {
   /** Fecha voltando à lista; `forcar` pula o aviso de alterações não salvas (ex.: depois de salvar). */
@@ -42,17 +46,27 @@ export function ModalRota({
 
   const fechar = useCallback(
     (forcar?: boolean) => {
-      if (
-        !forcar &&
-        sujo.current &&
-        !window.confirm("Há alterações não salvas. Deseja descartá-las?")
-      )
-        return;
-      sujo.current = false;
-      router.back();
+      const sair = () => {
+        toast.dismiss(AVISO_DESCARTAR);
+        sujo.current = false;
+        router.back();
+      };
+      if (forcar || !sujo.current) return sair();
+      notificar.confirmar({
+        id: AVISO_DESCARTAR,
+        mensagem: "Há alterações não salvas",
+        descricao: "Se fechar agora, elas serão perdidas.",
+        confirmar: "Descartar",
+        cancelar: "Continuar editando",
+        aoConfirmar: sair,
+      });
     },
     [router],
   );
+  // Saiu da ficha por outro caminho (menu, voltar do navegador): o aviso não vale mais.
+  useEffect(() => {
+    if (!aberto) toast.dismiss(AVISO_DESCARTAR);
+  }, [aberto]);
   const marcarSujo = useCallback((s: boolean) => {
     sujo.current = s;
   }, []);

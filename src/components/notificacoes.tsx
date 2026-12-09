@@ -37,6 +37,11 @@ export function Notificacoes() {
           title: "font-medium leading-snug",
           description: "mt-0.5 text-xs text-muted-foreground",
           icon: "shrink-0",
+          // Botões de `notificar.confirmar` (o Sonner coloca o "cancel" antes do "action").
+          cancelButton:
+            "shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+          actionButton:
+            "shrink-0 cursor-pointer rounded-lg bg-destructive px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-destructive/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         },
       }}
     />
@@ -47,4 +52,36 @@ export const notificar = {
   sucesso: (mensagem: string, descricao?: string) => toast.success(mensagem, { description: descricao }),
   erro: (mensagem: string, descricao?: string) => toast.error(mensagem, { description: descricao }),
   info: (mensagem: string, descricao?: string) => toast.info(mensagem, { description: descricao }),
+  /**
+   * Pede confirmação de uma ação destrutiva sem bloquear a tela (substitui o `window.confirm`).
+   * Uma por vez (`id`): chamar de novo só renova a mesma notificação.
+   */
+  confirmar: ({
+    id,
+    mensagem,
+    descricao,
+    confirmar,
+    cancelar = "Cancelar",
+    aoConfirmar,
+  }: {
+    id: string;
+    mensagem: string;
+    descricao?: string;
+    confirmar: string;
+    cancelar?: string;
+    aoConfirmar: () => void;
+  }) =>
+    toast.warning(mensagem, {
+      id,
+      description: descricao,
+      duration: 10000,
+      // Mensagem numa linha e os botões embaixo, à direita (lado a lado o texto ficava espremido).
+      classNames: {
+        toast: "flex-wrap gap-y-2.5",
+        content: "min-w-0 flex-1 basis-[calc(100%-2rem)]",
+        cancelButton: "ml-auto",
+      },
+      action: { label: confirmar, onClick: aoConfirmar },
+      cancel: { label: cancelar, onClick: () => {} },
+    }),
 };
