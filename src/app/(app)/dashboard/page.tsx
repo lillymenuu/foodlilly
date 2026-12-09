@@ -116,7 +116,8 @@ const servicos: Servico[] = [
 
 export default function DashboardPage() {
   return (
-    <>
+    // Ocupa toda a largura da área de conteúdo (o layout limita as outras telas a 6xl).
+    <div className="flex w-[calc(100cqw-2rem)] flex-col gap-6 self-center md:w-[calc(100cqw-3rem)] min-[1800px]:gap-8">
       <section className="relative overflow-hidden rounded-2xl bg-primary px-6 py-7 text-primary-foreground sm:px-8 sm:py-8">
         {/* Detalhes decorativos */}
         <div
@@ -174,13 +175,13 @@ export default function DashboardPage() {
           Serviços disponíveis
         </h2>
         {/* 3 colunas só a partir de 1280px: abaixo disso, com o menu aberto, o texto fica espremido. */}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:gap-5">
           {servicos.map((servico) => (
             <CardServico key={servico.href} servico={servico} />
           ))}
         </div>
       </section>
-    </>
+    </div>
   );
 }
 
@@ -190,7 +191,7 @@ function CardServico({ servico }: { servico: Servico }) {
   return (
     <Link
       href={servico.href}
-      className="group flex min-h-36 items-center gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:ring-2 hover:ring-highlight focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="group flex min-h-36 items-center gap-4 rounded-2xl bg-card p-5 min-[1800px]:min-h-44 min-[1800px]:px-8 ring-1 ring-foreground/10 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:ring-2 hover:ring-highlight focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <div className="min-w-0 flex-1">
         {servico.selo && (
