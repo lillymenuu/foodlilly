@@ -16,11 +16,13 @@ export function CartoesPlanos({
   acao,
   atual,
 }: {
-  /** Botão de cada plano: link (ex.: cadastro) ou conteúdo próprio. */
+  /** Botão de cada plano: link (ex.: cadastro) ou ação. */
   acao: (chave: ChavePlano) => {
     href?: string;
     rotulo: string;
     desabilitado?: boolean;
+    /** Ação ao clicar (só em Client Components, ex.: escolher o plano na Assinatura). */
+    onClick?: () => void;
   };
   atual?: ChavePlano;
 }) {
@@ -124,6 +126,7 @@ export function CartoesPlanos({
                 size="lg"
                 className="h-12 w-full text-base"
                 disabled={a.desabilitado}
+                onClick={a.onClick}
               >
                 {a.rotulo}
               </Button>

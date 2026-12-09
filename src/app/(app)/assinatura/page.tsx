@@ -1,13 +1,20 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { BadgeCheck, CalendarClock, QrCode, TriangleAlert } from "lucide-react";
+import { Ban, BadgeCheck, CalendarClock, TriangleAlert } from "lucide-react";
 import { connection } from "next/server";
 import { cn } from "cn";
 
-import { CartoesPlanos } from "@/components/cartoes-planos";
 import { Skeleton } from "@/components/ui/skeleton";
 import { planoPorChave } from "@/config/planos";
-import { acessoDo, obterNegocioAtual } from "@/lib/negocio-atual";
+import { obterConfiguracoes } from "@/lib/configuracoes";
+import {
+  acessoDo,
+  obterNegocioAtual,
+  obterUsuarioAtual,
+  semAcesso,
+} from "@/lib/negocio-atual";
+
+import { BotaoZap, PagamentoPix } from "./pagamento-pix";
 
 export const metadata: Metadata = { title: "Assinatura · foodlilly" };
 
@@ -29,12 +36,22 @@ export default function Page() {
 
 async function Conteudo() {
   await connection();
-  const negocio = await obterNegocioAtual();
+  const [negocio, usuario, config] = await Promise.all([
+    obterNegocioAtual(),
+    obterUsuarioAtual(),
+    obterConfiguracoes(),
+  ]);
   const a = acessoDo(negocio);
   const plano = planoPorChave(negocio.plano);
-  const vencido = a.situacao === "expirado";
+  const vencido = semAcesso(a.situacao);
 
   const status = {
+    bloqueado: {
+      icone: Ban,
+      titulo: "Acesso suspenso",
+      texto:
+        "Seus dados continuam guardados. Fale com a gente pelo WhatsApp para resolver e voltar a usar o sistema.",
+    },
     isento: {
       icone: BadgeCheck,
       titulo: "Acesso liberado",
@@ -100,26 +117,29 @@ async function Conteudo() {
         </div>
       </section>
 
-      {a.situacao !== "isento" && (
-        <>
+      {a.situacao === "bloqueado" ? (
+        config.whatsapp && (
           <div>
-            <h2 className="text-lg font-semibold">Planos</h2>
-            <p className="text-sm text-muted-foreground">
-              Pagamento mensal por Pix. Sem fidelidade.
-            </p>
+            <BotaoZap
+              href={`https://wa.me/${config.whatsapp}?text=${encodeURIComponent(`Olá! Meu acesso ao foodlilly está suspenso. E-mail da conta: ${usuario.email}`)}`}
+            >
+              Falar pelo WhatsApp
+            </BotaoZap>
           </div>
-          <CartoesPlanos
-            atual={negocio.plano}
-            acao={() => ({
-              rotulo: "Pagamento por Pix em breve",
-              desabilitado: true,
-            })}
+        )
+      ) : (
+        a.situacao !== "isento" && (
+          <PagamentoPix
+            planoInicial={negocio.plano}
+            cliente={{ nome: usuario.name, email: usuario.email }}
+            pix={{
+              chave: config.pixChave,
+              tipo: config.pixTipo,
+              recebedor: config.pixRecebedor,
+              whatsapp: config.whatsapp,
+            }}
           />
-          <p className="flex items-center gap-2 rounded-xl bg-highlight-soft px-4 py-3 text-sm text-highlight-foreground">
-            <QrCode className="size-4 shrink-0" />O pagamento por Pix (QR Code e
-            copia e cola) está sendo preparado e aparece aqui em breve.
-          </p>
-        </>
+        )
       )}
     </>
   );

@@ -63,13 +63,27 @@ export async function obterNegocioAtual() {
   return negocioDoUsuario(usuario.id);
 }
 
-export type SituacaoAcesso = "isento" | "pago" | "teste" | "expirado";
+export type SituacaoAcesso =
+  | "bloqueado"
+  | "isento"
+  | "pago"
+  | "teste"
+  | "expirado";
 
-/** Situação do acesso: isento, pago, em teste ou vencido (bloqueado até pagar). */
+/** Sem acesso ao sistema (só Assinatura e Perfil): vencido ou bloqueado pelo SuperAdmin. */
+export const semAcesso = (s: SituacaoAcesso) =>
+  s === "expirado" || s === "bloqueado";
+
+/**
+ * Situação do acesso: bloqueado pelo SuperAdmin, isento, pago, em teste ou
+ * vencido (bloqueado até pagar).
+ */
 export function acessoDo(
-  n: Pick<Negocio, "isento" | "pagoAte" | "testeAte">,
+  n: Pick<Negocio, "isento" | "pagoAte" | "testeAte" | "bloqueado">,
   agora = new Date(),
 ) {
+  if (n.bloqueado)
+    return { situacao: "bloqueado" as SituacaoAcesso, ate: null, dias: null };
   if (n.isento)
     return { situacao: "isento" as SituacaoAcesso, ate: null, dias: null };
   if (n.pagoAte && n.pagoAte > agora)
@@ -95,14 +109,14 @@ const diasAte = (d: Date, agora: Date) =>
   Math.max(0, Math.ceil((d.getTime() - agora.getTime()) / 86_400_000));
 
 /**
- * Id do negócio do usuário logado. Com o acesso vencido, manda para a Assinatura
+ * Id do negócio do usuário logado. Com o acesso vencido ou bloqueado, manda para a Assinatura
  * (exceto onde `permitirVencido` for usado: Assinatura e Perfil).
  */
 export async function obterNegocioAtualId(opcoes?: {
   permitirVencido?: boolean;
 }): Promise<string> {
   const n = await obterNegocioAtual();
-  if (!opcoes?.permitirVencido && acessoDo(n).situacao === "expirado")
+  if (!opcoes?.permitirVencido && semAcesso(acessoDo(n).situacao))
     redirect("/assinatura");
   return n.id;
 }

@@ -249,7 +249,9 @@ async function SelosPlano() {
       ? "Teste grátis"
       : a.situacao === "isento"
         ? "Acesso liberado"
-        : planoPorChave(negocio.plano).nome;
+        : a.situacao === "bloqueado"
+          ? "Acesso suspenso"
+          : planoPorChave(negocio.plano).nome;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium ring-1 ring-white/15">

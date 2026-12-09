@@ -80,7 +80,7 @@ type Props = {
   temSenha: boolean;
   temGoogle: boolean;
   acesso: {
-    situacao: "isento" | "pago" | "teste" | "expirado";
+    situacao: "bloqueado" | "isento" | "pago" | "teste" | "expirado";
     ate: string | null;
     dias: number | null;
     plano: string;
@@ -147,13 +147,15 @@ function SeloAcesso({ acesso }: { acesso: Props["acesso"] }) {
         ? `${acesso.plano} · até ${acesso.ate ? data(acesso.ate) : ""}`
         : acesso.situacao === "teste"
           ? `Teste grátis · ${acesso.dias === 1 ? "último dia" : `${acesso.dias} dias restantes`}`
-          : "Acesso vencido";
+          : acesso.situacao === "bloqueado"
+            ? "Acesso suspenso"
+            : "Acesso vencido";
   return (
     <Link
       href="/assinatura"
       className={cn(
         "group flex items-center gap-2 self-start rounded-xl px-3 py-2 text-sm font-semibold ring-1 transition-colors sm:self-center",
-        acesso.situacao === "expirado"
+        acesso.situacao === "expirado" || acesso.situacao === "bloqueado"
           ? "bg-destructive text-white ring-destructive"
           : "bg-white/10 ring-white/20 hover:bg-white/15",
       )}

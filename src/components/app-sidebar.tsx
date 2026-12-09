@@ -10,6 +10,7 @@ import {
   LoaderCircle,
   Lock,
   LogOut,
+  ShieldCheck,
 } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -39,8 +40,20 @@ export type UsuarioMenu = { nome: string; email: string; negocio: string };
 const ativoNoMenu = "data-active:[&>svg:first-child]:text-sidebar-primary";
 
 /** Menu com o item da página atual marcado (precisa de <Suspense> no layout). */
-export function AppSidebarAtual({ usuario }: { usuario?: UsuarioMenu }) {
-  return <AppSidebar pathname={usePathname()} usuario={usuario} />;
+export function AppSidebarAtual({
+  usuario,
+  superAdmin,
+}: {
+  usuario?: UsuarioMenu;
+  superAdmin?: boolean;
+}) {
+  return (
+    <AppSidebar
+      pathname={usePathname()}
+      usuario={usuario}
+      superAdmin={superAdmin}
+    />
+  );
 }
 
 /**
@@ -50,9 +63,12 @@ export function AppSidebarAtual({ usuario }: { usuario?: UsuarioMenu }) {
 export function AppSidebar({
   pathname = "",
   usuario,
+  superAdmin,
 }: {
   pathname?: string;
   usuario?: UsuarioMenu;
+  /** Mostra o atalho para o painel do SuperAdmin. */
+  superAdmin?: boolean;
 }) {
   const { setOpenMobile } = useSidebar();
   const rota = encontrarRota(pathname);
@@ -122,6 +138,18 @@ export function AppSidebar({
 
       <SidebarFooter className="border-t border-sidebar-border">
         <SidebarMenu>
+          {superAdmin && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip="Painel SuperAdmin"
+                render={<Link href="/admin" onClick={fecharNoCelular} />}
+                className="h-10 [&>svg:first-child]:text-sidebar-primary"
+              >
+                <ShieldCheck />
+                <span>Painel SuperAdmin</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <SidebarMenuButton
               isActive={pathname === "/assinatura"}

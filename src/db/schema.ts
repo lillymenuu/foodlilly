@@ -133,6 +133,8 @@ export const negocios = pgTable("negocios", {
   pagoAte: timestamp("pago_ate", { withTimezone: true }),
   /** Acesso liberado sem cobrança (ex.: o dono do sistema). */
   isento: boolean().notNull().default(false),
+  /** Acesso suspenso pelo SuperAdmin (vale mesmo com teste ou plano em dia). */
+  bloqueado: boolean().notNull().default(false),
   /** Quando os equipamentos padrão foram criados (null = ainda não). Evita recriá-los se o cliente excluir. */
   equipamentosPadraoEm: timestamp("equipamentos_padrao_em", {
     withTimezone: true,
@@ -681,3 +683,53 @@ export const lancamentos = pgTable(
     index("lancamentos_serie_idx").on(t.serieId),
   ],
 );
+
+// ---------------------------------------------------------------- SuperAdmin
+
+/**
+ * Pagamentos de assinatura. Por enquanto registrados à mão pelo SuperAdmin
+ * (o cliente manda o comprovante do Pix pelo WhatsApp); depois, pelo webhook.
+ */
+export const pagamentos = pgTable(
+  "pagamentos",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    plano: text({ enum: PLANOS }).notNull(),
+    valor: numeric({ precision: 10, scale: 2, mode: "number" }).notNull(),
+    /** Meses liberados por este pagamento. */
+    meses: integer().notNull().default(1),
+    /** Data em que o cliente pagou. */
+    pagoEm: date("pago_em", { mode: "string" }).notNull(),
+    /** Vencimento do acesso depois deste pagamento. */
+    acessoAte: timestamp("acesso_ate", { withTimezone: true }).notNull(),
+    origem: text({ enum: ["manual", "pix"] }).notNull().default("manual"),
+    observacao: text(),
+    criadoEm: timestamp("criado_em", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("pagamentos_negocio_idx").on(t.negocioId),
+    index("pagamentos_pago_em_idx").on(t.pagoEm),
+  ],
+);
+
+/** Configurações do sistema editadas pelo SuperAdmin (uma linha, id "sistema"). */
+export const configuracoes = pgTable("configuracoes", {
+  id: text().primaryKey().default("sistema"),
+  /** Chave Pix mostrada na Assinatura. */
+  pixChave: text("pix_chave"),
+  pixTipo: text("pix_tipo", {
+    enum: ["cpf", "cnpj", "email", "telefone", "aleatoria"],
+  }),
+  /** Nome de quem recebe (aparece no app do banco ao pagar). */
+  pixRecebedor: text("pix_recebedor"),
+  /** WhatsApp para o envio do comprovante (só dígitos, com DDI). */
+  whatsapp: text(),
+  atualizadoEm: timestamp("atualizado_em", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

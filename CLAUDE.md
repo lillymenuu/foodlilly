@@ -126,8 +126,20 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 - **Proxy** (`src/proxy.ts`): checagem rápida pelo cookie; a verificação de verdade é no servidor. **`obterSessao()` chama `await connection()`** antes de ler a sessão (senão a leitura roda no pré-carregamento parcial e volta vazia).
 - **Perfil** (`/perfil`): dados pessoais, nome do negócio, senha. Troca de senha pelo **cliente** (`authClient.changePassword`), porque pela Server Action o cookie da sessão renovada não chegava ao navegador; criar senha (conta só Google) é Server Action.
 - **Google:** botões só aparecem com `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` configurados. Redirecionamento autorizado: `<site>/api/auth/callback/google`.
-- **Planos:** fonte única em `src/config/planos.ts` (Gestão Básico R$ 32,32, Gestão Completa R$ 49,99; itens provisórios). Pix ainda não implementado (Assinatura mostra "em breve").
+- **Planos:** fonte única em `src/config/planos.ts` (Gestão Básico R$ 32,32, Gestão Completa R$ 49,99; itens provisórios, acesso de cada plano ainda a definir).
+- **Assinatura (pagamento manual, por enquanto):** o cliente escolhe o plano, copia a chave Pix, paga no banco e envia o comprovante pelo botão do WhatsApp (mensagem pronta com plano e e-mail); o SuperAdmin confere e registra o pagamento. Chave, tipo, recebedor e WhatsApp vêm da tabela `configuracoes` (linha `sistema`, `src/lib/configuracoes.ts`). Peça em `assinatura/pagamento-pix.tsx`.
+- **Bloqueado:** `negocios.bloqueado` vale acima de tudo em `acessoDo()` (situação `bloqueado`); `semAcesso()` = vencido ou bloqueado, e manda para `/assinatura` (só com o botão de falar no WhatsApp).
 - O negócio de demonstração (`00000000-0000-4000-8000-000000000001`, dados do dono) está com `isento = true` e deve ser ligado à conta do dono depois do primeiro cadastro dele.
+
+## SuperAdmin (`src/app/(admin)/admin/`)
+
+- Quem é: e-mails em `SUPERADMIN_EMAILS` (vírgula; `.env.local` e Vercel; fora do código porque o repositório é público). `exigirSuperAdmin()` (`src/lib/superadmin.ts`) em **toda** página e action do painel: sem sessão vai para `/entrar`, sem permissão dá 404. O menu do cliente mostra "Painel SuperAdmin" só para esses e-mails.
+- Layout próprio (menu `_componentes/menu-admin.tsx` com `NAVEGACAO_ADMIN`, cabeçalho com busca que abre `/admin/clientes?busca=`). Estrutura inspirada no TailAdmin (indicadores com variação, barras, área, radial, tabela recente), com a paleta do foodlilly.
+- **Visão geral** (`/admin`): indicadores (clientes, novos em 7 dias × 7 anteriores, em teste, assinantes, vencidos, recebido no mês × anterior), cadastros por dia (30) ou semana (12), conversão do teste (dos que já terminaram o teste, quantos pagaram; isentos fora), evolução mensal (clientes × assinantes no fim do mês, `--serie-1` × `--serie-2`, validado), cadastros recentes e testes que acabam em 3 dias (link do WhatsApp). Cálculos em `indicadores.ts` (puro), consulta em `dados.ts`.
+- **Clientes**: busca, filtro por situação, ordem; menu ⋮ com detalhes, registrar pagamento, estender teste, isentar e bloquear/liberar (bloquear pede confirmação).
+- **Pagamento** (`registrarPagamento`): tabela `pagamentos` (plano, valor, meses, data do Pix, `acesso_ate`, origem manual/pix); soma os meses ao vencimento atual se ainda em dia, senão a hoje, sempre no fim do dia de Brasília (`vencimentoApos` em `tipos.ts`, igual na prévia do modal). Excluir pagamento volta o `pago_ate` para o maior `acesso_ate` restante.
+- **Pix e WhatsApp** (`/admin/configuracoes`): dados mostrados na Assinatura.
+- Pendentes: liberação automática pelo webhook do Mercado Pago, aviso de vencimento, acesso por plano.
 
 ## Armadilhas já resolvidas (não repetir)
 
@@ -137,7 +149,6 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 - **Estado preservado entre navegações:** com Cache Components o Next esconde a página (`<Activity>`) em vez de desmontar, e o `useState` continua. Formulários de "novo cadastro" devem se limpar num `useLayoutEffect` de limpeza (ver `editor-ficha.tsx`); modais também devem fechar ao esconder. Guia: `node_modules/next/dist/docs/01-app/02-guides/preserving-ui-state.md`.
 
 - Modal dentro de modal: o Base UI não desenha o fundo do modal aninhado; o `DialogOverlay` (`src/components/ui/dialog.tsx`) usa `forceRender` para desfocar e escurecer também o modal de trás.
-- Área do SuperAdmin: a criar (ex.: `src/app/(admin)/admin/`)
 - Funções de um arquivo `"use client"` não podem ser chamadas no servidor (ex.: `destinoSeguro` fica em `src/lib/destino.ts`).
 - **Banco**: PostgreSQL 18 no **Neon**, projeto `dblillyfood` (banco `neondb`), criado pela integração Vercel ↔ Neon e conectado ao projeto `foodlilly` na Vercel. Acesso pela variável `DATABASE_URL` (connection string *pooled*). A integração também cria `DATABASE_URL_UNPOOLED` (conexão direta, útil para migrations).
 - **ORM**: **Drizzle** com o driver `@neondatabase/serverless` (modo HTTP, `drizzle-orm/neon-http`)
