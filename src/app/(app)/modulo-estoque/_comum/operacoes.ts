@@ -153,18 +153,12 @@ export const esquemaCadastro = z
     message: "Item inválido.",
   });
 
-/** Massa ou recheio do negócio (preparações vão ao estoque; produtos não). */
-async function preparacaoDoNegocio(negocioId: string, fichaId: string) {
+/** Ficha do negócio (massa/recheio no Estoque de preparações; produto no de produtos). */
+async function fichaDoNegocio(negocioId: string, fichaId: string) {
   const [f] = await db
     .select({ id: fichas.id, nome: fichas.nome, rendimento: fichas.rendimento })
     .from(fichas)
-    .where(
-      and(
-        eq(fichas.id, fichaId),
-        eq(fichas.negocioId, negocioId),
-        inArray(fichas.tipo, ["massa", "recheio"]),
-      ),
-    )
+    .where(and(eq(fichas.id, fichaId), eq(fichas.negocioId, negocioId)))
     .limit(1);
   return f;
 }
@@ -184,7 +178,7 @@ export async function salvarCadastroOp(
       .where(and(eq(insumos.id, d.insumoId), eq(insumos.negocioId, negocioId)))
       .limit(1);
     if (!insumo) return { ok: false, mensagem: "Insumo não encontrado. Recarregue a página." };
-  } else if (!(await preparacaoDoNegocio(negocioId, d.fichaId!)))
+  } else if (!(await fichaDoNegocio(negocioId, d.fichaId!)))
     return { ok: false, mensagem: "Receita não encontrada. Recarregue a página." };
   if (!(await posicaoValida(negocioId, d.posicaoId)))
     return { ok: false, mensagem: "Posição não encontrada.", erros: { posicaoId: "Escolha outra posição." } };
@@ -318,6 +312,9 @@ export const esquemaBaixa = z.object({
   /** Manual: baixa só deste lote; null = automático (FIFO). */
   loteId: id.nullable(),
   responsaveis,
+  /** Produtos: número do pedido (opcional), guardado na observação. */
+  pedido: z.string().trim().max(40, "Use no máximo 40 caracteres.").nullish(),
+  observacao: z.string().trim().max(500, "Use no máximo 500 caracteres.").nullish(),
 });
 
 export async function baixaOp(
@@ -342,6 +339,8 @@ export async function baixaOp(
     };
 
   const pessoas = await responsaveisValidos(negocioId, d.responsaveis);
+  const observacao =
+    [d.pedido ? `Pedido ${d.pedido}` : null, d.observacao || null].filter(Boolean).join(" · ") || null;
   const consultas = consumir(lotes, d.quantidade).flatMap(({ lote, usar }) => [
     db
       .update(estoqueLotes)
@@ -357,6 +356,7 @@ export async function baixaOp(
       data: d.data,
       posicaoOrigemId: lote.posicaoId,
       responsaveis: pessoas,
+      observacao,
     }),
   ]);
   try {
@@ -553,8 +553,8 @@ export const esquemaProducao = z.object({
 });
 
 export type InsumoBaixado = {
-  /** Estoque de onde saiu: insumos ou preparações (receita vinculada). */
-  origem: "insumo" | "preparacao";
+  /** Estoque de onde saiu: insumos, preparações (receita vinculada) ou produtos. */
+  origem: "insumo" | "preparacao" | "produto";
   nome: string;
   unidade: Unidade;
   /** Quanto saiu do estoque. */
@@ -569,7 +569,7 @@ export type ResumoProducao = {
   baixados: InsumoBaixado[];
   /** Insumos da ficha que não estão no Estoque de insumos (nada baixado). */
   foraDoEstoque: string[];
-  /** Receitas vinculadas em gramas sem peso total (não dá para converter em unidades). */
+  /** Receitas/produtos vinculados em gramas sem peso total (não dá para converter em unidades). */
   semPeso: string[];
 };
 
@@ -592,10 +592,10 @@ export function codigoLoteAutomatico(agora = new Date()) {
 }
 
 /**
- * Registra a produção de uma massa/recheio: cria o lote da preparação (custo = custo
+ * Registra a produção de uma massa, recheio ou produto: cria o lote da preparação (custo = custo
  * por unidade da ficha) e baixa por FIFO os ingredientes e embalagens da ficha que
  * estão no Estoque de insumos (quantidade da ficha ÷ aproveitamento × unidades ÷ rendimento)
- * e as receitas vinculadas (massa/recheio) do Estoque de preparações, em unidades
+ * e as receitas/produtos vinculados dos estoques de preparações e de produtos, em unidades
  * (em gramas: gramas ÷ peso total × rendimento), até o saldo de cada um.
  */
 export async function producaoOp(
@@ -605,7 +605,7 @@ export async function producaoOp(
   const r = esquemaProducao.safeParse(dados);
   if (!r.success) return invalido(r.error);
   const d = r.data;
-  const ficha = await preparacaoDoNegocio(negocioId, d.fichaId);
+  const ficha = await fichaDoNegocio(negocioId, d.fichaId);
   if (!ficha) return { ok: false, mensagem: "Receita não encontrada. Recarregue a página." };
   if (!(await posicaoValida(negocioId, d.posicaoId)))
     return { ok: false, mensagem: "Posição não encontrada.", erros: { posicaoId: "Escolha outra posição." } };
@@ -637,6 +637,7 @@ export async function producaoOp(
     db
       .select({
         fichaId: ref.id,
+        tipo: ref.tipo,
         quantidade: fichaItens.quantidade,
         emUnidades: fichaItens.emUnidades,
         nome: ref.nome,
@@ -650,9 +651,8 @@ export async function producaoOp(
       .where(
         and(
           eq(fichaItens.fichaId, ficha.id),
-          eq(fichaItens.tipo, "receita"),
+          inArray(fichaItens.tipo, ["receita", "produto"]),
           eq(ref.negocioId, negocioId),
-          inArray(ref.tipo, ["massa", "recheio"]),
         ),
       )
       .orderBy(asc(fichaItens.ordem)),
@@ -663,7 +663,7 @@ export async function producaoOp(
 
   // Quanto de cada insumo e de cada receita vinculada (o mesmo em duas linhas soma).
   type Componente = {
-    origem: "insumo" | "preparacao";
+    origem: InsumoBaixado["origem"];
     nome: string;
     unidade: Unidade;
     itemId: string | null;
@@ -690,11 +690,11 @@ export async function producaoOp(
       if (!semPeso.includes(v.nome)) semPeso.push(v.nome);
       continue;
     }
-    somar(`f:${v.fichaId}`, { origem: "preparacao", nome: v.nome, unidade: "unidade", itemId: v.itemId }, unidades * fator);
+    somar(`f:${v.fichaId}`, { origem: v.tipo === "produto" ? "produto" : "preparacao", nome: v.nome, unidade: "unidade", itemId: v.itemId }, unidades * fator);
   }
   const lista = [...componentes.values()];
-  // Receita vinculada sem estoque aparece como "faltou" (é produzida aqui mesmo).
-  const semItem = lista.filter((c) => !c.itemId && c.origem === "preparacao");
+  // Receita/produto vinculado sem estoque aparece como "faltou" (é produzido aqui mesmo).
+  const semItem = lista.filter((c) => !c.itemId && c.origem !== "insumo");
   const noEstoque = lista.filter((c) => c.itemId);
   const lotesPorItem = await Promise.all(noEstoque.map((i) => lotesComSaldo(i.itemId!)));
 

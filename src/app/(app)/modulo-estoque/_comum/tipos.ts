@@ -117,7 +117,7 @@ export function situacaoDe(c: CadastroEstoque): Situacao {
 }
 
 /** Preparação: zerada = Sem estoque; sem limites = Mínimo não definido; senão como o insumo. */
-export function situacaoPreparacao(c: CadastroEstoque | null): Situacao {
+export function situacaoFicha(c: CadastroEstoque | null): Situacao {
   if (!c || c.quantidade <= 0) return "sem_estoque";
   if (c.minimo == null && c.pontoPedido == null) return "sem_minimo";
   return situacaoDe(c);
@@ -131,18 +131,18 @@ export type ItemComEstoque = {
   cadastro: CadastroEstoque;
 };
 
-/** Massa ou recheio (ficha do Precificar) no estoque. Conta em unidades (rendimento). */
-export type PreparacaoEstoque = {
+/** Massa, recheio ou produto (ficha do Precificar) no estoque. Conta em unidades (rendimento). */
+export type FichaEstoque = {
   fichaId: string;
   nome: string;
   categoria: string;
-  tipo: "massa" | "recheio";
+  tipo: "massa" | "recheio" | "produto";
   unidade: "unidade";
   /** Peso de 1 unidade (peso total ÷ rendimento); null sem peso total. */
   gramasPorUnidade: number | null;
   /** Custo atual de 1 unidade (custo por porção da ficha). */
   custoUnitario: number;
-  /** Ingredientes, embalagens e receitas vinculadas da ficha (baixados ao produzir). */
+  /** Ingredientes, embalagens, receitas e produtos vinculados da ficha (baixados ao produzir). */
   insumosNaFicha: number;
   cadastro: CadastroEstoque | null;
 };
@@ -181,6 +181,15 @@ export function limitesDe(
 export const ENTRADAS: { valor: TipoMovimento; rotulo: string }[] = [
   { valor: "compra", rotulo: "Compra (entra no custo médio)" },
   { valor: "ajuste_entrada", rotulo: "Ajuste de estoque (correção de contagem)" },
+];
+/** Estoque de fichas: preparações (massas e recheios) ou produtos. */
+export type AlvoFicha = "preparacao" | "produto";
+
+export const CONSUMOS_PRODUTO: { valor: TipoMovimento; rotulo: string }[] = [
+  { valor: "uso", rotulo: "Saída (venda ou uso normal)" },
+  { valor: "perda", rotulo: "Perda ou dano" },
+  { valor: "vencimento", rotulo: "Vencimento" },
+  { valor: "ajuste_saida", rotulo: "Ajuste de estoque (correção de contagem)" },
 ];
 export const CONSUMOS: { valor: TipoMovimento; rotulo: string }[] = [
   { valor: "uso", rotulo: "Consumo (uso em produtos ou venda)" },

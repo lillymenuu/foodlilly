@@ -215,6 +215,31 @@ export function CampoQtd({
   );
 }
 
+/** Texto livre de várias linhas (observações). */
+export function CampoTexto({
+  id,
+  valor,
+  onValor,
+  placeholder = "Observações opcionais",
+}: {
+  id: string;
+  valor: string;
+  onValor: (v: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <textarea
+      id={id}
+      value={valor}
+      maxLength={500}
+      rows={2}
+      onChange={(e) => onValor(e.target.value)}
+      placeholder={placeholder}
+      className="w-full resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+    />
+  );
+}
+
 // ------------------------------------------------------------ Cadastro no estoque
 
 export function ModalCadastro({
@@ -660,6 +685,7 @@ export function ModalBaixa({
   responsaveis,
   titulo = "Baixa no estoque",
   tipos = BAIXAS,
+  comPedido,
   onFechar,
   onConcluido,
 }: {
@@ -669,6 +695,8 @@ export function ModalBaixa({
   /** Preparações: "Consumir", com os tipos de consumo. */
   titulo?: string;
   tipos?: { valor: TipoMovimento; rotulo: string }[];
+  /** Mostra o campo "ID do pedido" (produtos). */
+  comPedido?: boolean;
   onFechar: () => void;
   onConcluido: (titulo: string, descricao: string) => void;
 }) {
@@ -681,6 +709,8 @@ export function ModalBaixa({
   const [qtd, setQtd] = useState("");
   const [tipo, setTipo] = useState<TipoMovimento>("uso");
   const [pessoas, setPessoas] = useState<string[]>([]);
+  const [pedido, setPedido] = useState("");
+  const [observacao, setObservacao] = useState("");
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erroGeral, setErroGeral] = useState<string>();
   const [salvando, iniciar] = useTransition();
@@ -704,6 +734,8 @@ export function ModalBaixa({
         quantidade: nQtd!,
         loteId: manual ? loteId : null,
         responsaveis: pessoas,
+        pedido: comPedido ? pedido.trim() || null : null,
+        observacao: observacao.trim() || null,
       });
       if (!r.ok) {
         setErros(r.erros ?? {});
@@ -797,6 +829,20 @@ export function ModalBaixa({
             </SelectNativo>
           </CampoModal>
           <CampoResponsaveis responsaveis={responsaveis} valor={pessoas} onValor={setPessoas} />
+          {comPedido && (
+            <CampoModal id="baixa-pedido" rotulo="ID do pedido (opcional)" erro={erros.pedido}>
+              <Input
+                id="baixa-pedido"
+                value={pedido}
+                maxLength={40}
+                onChange={(e) => setPedido(e.target.value)}
+                placeholder="Ex.: PED-12345"
+              />
+            </CampoModal>
+          )}
+          <CampoModal id="baixa-obs" rotulo="Observações" erro={erros.observacao}>
+            <CampoTexto id="baixa-obs" valor={observacao} onValor={setObservacao} />
+          </CampoModal>
         </>
       )}
     </ModalBase>

@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   CalendarClock,
   ChefHat,
+  ShoppingBag,
   Eye,
   LayoutGrid,
   Minus,
@@ -23,28 +24,78 @@ import { Button } from "@/components/ui/button";
 import { formatarMoeda } from "@/lib/numero-br";
 import { compararNome, normalizar, plural } from "@/lib/texto";
 
-import { removerDoEstoque, type ResumoProducao } from "../_comum/actions";
-import { ModalBaixa, ModalDetalhes, ModalTransferir } from "../_comum/modais";
-import { avisoValidade, Nivel, Paginacao, POR_PAGINA } from "../_comum/pecas";
+import { removerDoEstoque, type ResumoProducao } from "./actions";
+import { ModalBaixa, ModalDetalhes, ModalTransferir } from "./modais";
+import { avisoValidade, Nivel, Paginacao, POR_PAGINA } from "./pecas";
 import {
   CONSUMOS,
+  CONSUMOS_PRODUTO,
+  type AlvoFicha,
   formatarCustoUnitario,
   formatarQtd,
-  situacaoPreparacao,
+  situacaoFicha,
   SITUACOES,
   type CadastroEstoque,
   type Posicao,
-  type PreparacaoEstoque,
+  type FichaEstoque,
   type Responsavel,
   type Situacao,
-} from "../_comum/tipos";
-import { ModalConfigurarPreparacao, ModalProduzido, ModalProducao } from "./modais-preparacao";
+} from "./tipos";
+import { ModalConfigurarFicha, ModalProduzido, ModalProducao } from "./modais-ficha";
 
-type ComEstoque = PreparacaoEstoque & { cadastro: CadastroEstoque };
-const comCadastro = (p: PreparacaoEstoque): p is ComEstoque => p.cadastro !== null;
-const situacao = (p: PreparacaoEstoque) => situacaoPreparacao(p.cadastro);
+type ComEstoque = FichaEstoque & { cadastro: CadastroEstoque };
+const comCadastro = (p: FichaEstoque): p is ComEstoque => p.cadastro !== null;
+const situacao = (p: FichaEstoque) => situacaoFicha(p.cadastro);
 const paraProduzir = (s: Situacao) => s === "critico" || s === "atencao";
-const TIPO = { massa: "Massa", recheio: "Recheio" } as const;
+const TIPO = { massa: "Massa", recheio: "Recheio", produto: "Produto" } as const;
+
+/** Textos e ícones de cada estoque de fichas. */
+const CONFIG = {
+  preparacao: {
+    titulo: "Estoque de preparações",
+    descricao:
+      "Massas, recheios e bases já produzidos. Ao registrar uma produção, os insumos e as receitas usados saem do estoque.",
+    icone: ChefHat,
+    singular: "preparação",
+    plural: "preparações",
+    emEstoque: ["preparação em estoque", "preparações em estoque"] as [string, string],
+    todas: "Todas",
+    vazio: "Nenhuma massa ou recheio cadastrado ainda.",
+    dicaVazio:
+      "O estoque de preparações usa as receitas do Precificar. Cadastre suas massas e recheios lá primeiro.",
+    link: { href: "/modulo-precificacao/receitas", rotulo: "Ir para Receitas" },
+    busca: "Buscar receita ou categoria...",
+    nenhumFiltro: "Nenhuma preparação neste filtro.",
+    verTodas: "Ver todas",
+    removido: "Removida do estoque",
+    verFicha: "Ver receita",
+    consumos: CONSUMOS,
+    comPedido: false,
+    chaveVisao: "foodlilly:estoque-preparacoes-visao",
+  },
+  produto: {
+    titulo: "Estoque de produtos",
+    descricao:
+      "Produtos prontos para vender. Ao registrar uma produção, os insumos, as receitas e os produtos usados saem do estoque.",
+    icone: ShoppingBag,
+    singular: "produto",
+    plural: "produtos",
+    emEstoque: ["produto em estoque", "produtos em estoque"] as [string, string],
+    todas: "Todos",
+    vazio: "Nenhum produto cadastrado ainda.",
+    dicaVazio:
+      "O estoque de produtos usa as fichas de produto do Precificar. Cadastre seus produtos lá primeiro.",
+    link: { href: "/modulo-precificacao/receitas/produtos", rotulo: "Ir para Produtos" },
+    busca: "Buscar produto ou categoria...",
+    nenhumFiltro: "Nenhum produto neste filtro.",
+    verTodas: "Ver todos",
+    removido: "Removido do estoque",
+    verFicha: "Ver ficha",
+    consumos: CONSUMOS_PRODUTO,
+    comPedido: true,
+    chaveVisao: "foodlilly:estoque-produtos-visao",
+  },
+} satisfies Record<AlvoFicha, unknown>;
 
 const ordens = {
   situacao: "Situação (produzir primeiro)",
@@ -72,34 +123,38 @@ type Modal =
   | null;
 
 type Visao = "grade" | "lista";
-const CHAVE_VISAO = "foodlilly:estoque-preparacoes-visao";
-function lerVisao(): Visao {
+const EVENTO_VISAO = "foodlilly:estoque-fichas-visao";
+function lerVisao(chave: string): Visao {
   try {
-    return localStorage.getItem(CHAVE_VISAO) === "lista" ? "lista" : "grade";
+    return localStorage.getItem(chave) === "lista" ? "lista" : "grade";
   } catch {
     return "grade";
   }
 }
 function assinarVisao(avisar: () => void) {
-  window.addEventListener(CHAVE_VISAO, avisar);
+  window.addEventListener(EVENTO_VISAO, avisar);
   window.addEventListener("storage", avisar);
   return () => {
-    window.removeEventListener(CHAVE_VISAO, avisar);
+    window.removeEventListener(EVENTO_VISAO, avisar);
     window.removeEventListener("storage", avisar);
   };
 }
 
-export function TelaEstoquePreparacoes({
-  preparacoes,
+/** Estoque de preparações (massas e recheios) ou de produtos: mesma tela, textos de `CONFIG`. */
+export function TelaEstoqueFichas({
+  alvo,
+  fichas: preparacoes,
   categorias,
   posicoes: posicoesServidor,
   responsaveis,
 }: {
-  preparacoes: PreparacaoEstoque[];
+  alvo: AlvoFicha;
+  fichas: FichaEstoque[];
   categorias: string[];
   posicoes: Posicao[];
   responsaveis: Responsavel[];
 }) {
+  const cfg = CONFIG[alvo];
   const [busca, setBuscaEstado] = useState("");
   const [ordem, setOrdemEstado] = useState<Ordem>("situacao");
   const [filtro, setFiltroEstado] = useState<Filtro>("todos");
@@ -132,12 +187,12 @@ export function TelaEstoquePreparacoes({
   ].sort(compararNome);
   const onPosicaoCriada = (p: Posicao) => setCriadas((c) => [...c, p]);
 
-  const visao = useSyncExternalStore(assinarVisao, lerVisao, () => "grade" as Visao);
+  const visao = useSyncExternalStore(assinarVisao, () => lerVisao(cfg.chaveVisao), () => "grade" as Visao);
   function escolherVisao(v: Visao) {
     try {
-      localStorage.setItem(CHAVE_VISAO, v);
+      localStorage.setItem(cfg.chaveVisao, v);
     } catch {}
-    window.dispatchEvent(new Event(CHAVE_VISAO));
+    window.dispatchEvent(new Event(EVENTO_VISAO));
   }
 
   // O Next esconde a página ao navegar (Activity) em vez de desmontar: fecha os modais.
@@ -203,7 +258,7 @@ export function TelaEstoquePreparacoes({
   };
 
   const filtros: { valor: Filtro; rotulo: string; n: number }[] = [
-    { valor: "todos", rotulo: "Todas", n: preparacoes.length },
+    { valor: "todos", rotulo: cfg.todas, n: preparacoes.length },
     { valor: "estoque", rotulo: "Em estoque", n: emEstoque.length },
     { valor: "produzir", rotulo: "Para produzir", n: aProduzir.length },
     { valor: "sem", rotulo: "Sem estoque", n: semEstoque.length },
@@ -212,11 +267,11 @@ export function TelaEstoquePreparacoes({
   return (
     <>
       <BannerCadastro
-        titulo="Estoque de preparações"
-        descricao="Massas, recheios e bases já produzidos. Ao registrar uma produção, os insumos da receita saem do Estoque de insumos."
-        icone={ChefHat}
+        titulo={cfg.titulo}
+        descricao={cfg.descricao}
+        icone={cfg.icone}
         resumo={[
-          { texto: plural(emEstoque.length, "preparação em estoque", "preparações em estoque"), icone: ChefHat },
+          { texto: plural(emEstoque.length, cfg.emEstoque[0], cfg.emEstoque[1]), icone: cfg.icone },
           { texto: `${formatarMoeda(valorTotal)} em estoque`, icone: Wallet },
           ...(aProduzir.length
             ? [{ texto: plural(aProduzir.length, "para produzir", "para produzir"), icone: TriangleAlert }]
@@ -272,7 +327,7 @@ export function TelaEstoquePreparacoes({
         }
         busca={busca}
         onBusca={setBusca}
-        placeholderBusca="Buscar receita ou categoria..."
+        placeholderBusca={cfg.busca}
         ordens={ordens}
         ordem={ordem}
         onOrdem={setOrdem}
@@ -282,7 +337,7 @@ export function TelaEstoquePreparacoes({
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
             {visiveis.length === preparacoes.length
-              ? plural(preparacoes.length, "preparação", "preparações")
+              ? plural(preparacoes.length, cfg.singular, cfg.plural)
               : `${visiveis.length} de ${preparacoes.length}`}
           </p>
           <div
@@ -319,24 +374,21 @@ export function TelaEstoquePreparacoes({
         {!preparacoes.length ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-card px-6 py-14 text-center ring-1 ring-foreground/10">
             <span className="flex size-12 items-center justify-center rounded-full bg-highlight-soft text-highlight-foreground">
-              <ChefHat className="size-6" />
+              <cfg.icone className="size-6" />
             </span>
-            <p className="font-medium">Nenhuma massa ou recheio cadastrado ainda.</p>
-            <p className="max-w-sm text-sm text-muted-foreground">
-              O estoque de preparações usa as receitas do Precificar. Cadastre suas massas e
-              recheios lá primeiro.
-            </p>
-            <Button variant="highlight" size="lg" render={<Link href="/modulo-precificacao/receitas" />}>
-              Ir para Receitas
+            <p className="font-medium">{cfg.vazio}</p>
+            <p className="max-w-sm text-sm text-muted-foreground">{cfg.dicaVazio}</p>
+            <Button variant="highlight" size="lg" render={<Link href={cfg.link.href} />}>
+              {cfg.link.rotulo}
             </Button>
           </div>
         ) : !visiveis.length ? (
           <VazioCadastro
-            icone={ChefHat}
+            icone={cfg.icone}
             busca={termo ? busca : undefined}
-            textoVazio="Nenhuma preparação neste filtro."
-            dicaVazia="Escolha outro filtro ou categoria para ver as demais."
-            rotuloNovo="Ver todas"
+            textoVazio={cfg.nenhumFiltro}
+            dicaVazia="Escolha outro filtro ou categoria."
+            rotuloNovo={cfg.verTodas}
             onLimpar={() => setBusca("")}
             onNovo={() => {
               setFiltro("todos");
@@ -346,11 +398,11 @@ export function TelaEstoquePreparacoes({
         ) : visao === "grade" ? (
           <ul className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {daPagina.map((p) => (
-              <CardPreparacao key={p.fichaId} p={p} acoes={acoes} />
+              <CardFicha key={p.fichaId} p={p} acoes={acoes} verFicha={cfg.verFicha} />
             ))}
           </ul>
         ) : (
-          <TabelaPreparacoes itens={daPagina} acoes={acoes} />
+          <TabelaFichas itens={daPagina} acoes={acoes} rotuloColuna={alvo === "produto" ? "Produto" : "Preparação"} />
         )}
         {totalPaginas > 1 && (
           <Paginacao
@@ -378,7 +430,7 @@ export function TelaEstoquePreparacoes({
         <ModalProduzido preparacao={doModal} resumo={modal.resumo} onFechar={() => setModal(null)} />
       )}
       {modal?.tipo === "configurar" && doModal && (
-        <ModalConfigurarPreparacao
+        <ModalConfigurarFicha
           preparacao={doModal}
           posicoes={posicoes}
           onPosicaoCriada={onPosicaoCriada}
@@ -392,7 +444,8 @@ export function TelaEstoquePreparacoes({
           posicoes={posicoes}
           responsaveis={responsaveis}
           titulo="Consumir do estoque"
-          tipos={CONSUMOS}
+          tipos={cfg.consumos}
+          comPedido={cfg.comPedido}
           onFechar={() => setModal(null)}
           onConcluido={concluir}
         />
@@ -419,25 +472,25 @@ export function TelaEstoquePreparacoes({
       )}
       {modal?.tipo === "remover" && doModalComEstoque && (
         <ModalExcluir
-          item="preparação do estoque"
+          item={`${cfg.singular} do estoque`}
           nome={doModalComEstoque.nome}
-          consequencia="O saldo, os lotes, o histórico e a configuração do mínimo serão apagados. A receita continua no Precificar (os insumos já baixados não voltam)."
+          consequencia="O saldo, os lotes, o histórico e a configuração do mínimo serão apagados. A ficha continua no Precificar (o que já foi baixado não volta)."
           detalhes={[
             { rotulo: "Saldo", valor: `${formatarQtd(doModalComEstoque.cadastro.quantidade)} un.` },
             { rotulo: "Valor em estoque", valor: formatarMoeda(doModalComEstoque.cadastro.valor) },
           ]}
           excluir={() => removerDoEstoque(doModalComEstoque.cadastro.itemId)}
           onFechar={() => setModal(null)}
-          onConcluido={() => concluir("Removida do estoque", doModalComEstoque.nome)}
+          onConcluido={() => concluir(cfg.removido, doModalComEstoque.nome)}
         />
       )}
     </>
   );
 }
 
-type Acoes = Record<"produzir" | "consumir" | "transferir" | "detalhes", (p: PreparacaoEstoque) => void>;
+type Acoes = Record<"produzir" | "consumir" | "transferir" | "detalhes", (p: FichaEstoque) => void>;
 
-function BotoesMov({ p, acoes, compacto }: { p: PreparacaoEstoque; acoes: Acoes; compacto?: boolean }) {
+function BotoesMov({ p, acoes, compacto }: { p: FichaEstoque; acoes: Acoes; compacto?: boolean }) {
   const base = compacto
     ? "h-8 gap-1 px-2.5 text-xs"
     : "h-auto flex-col gap-0.5 px-1 py-1.5 text-[11px]";
@@ -475,7 +528,7 @@ function BotoesMov({ p, acoes, compacto }: { p: PreparacaoEstoque; acoes: Acoes;
   );
 }
 
-function BotaoIniciar({ p, acoes, compacto }: { p: PreparacaoEstoque; acoes: Acoes; compacto?: boolean }) {
+function BotaoIniciar({ p, acoes, compacto }: { p: FichaEstoque; acoes: Acoes; compacto?: boolean }) {
   return (
     <Button
       onClick={() => acoes.produzir(p)}
@@ -490,7 +543,7 @@ function BotaoIniciar({ p, acoes, compacto }: { p: PreparacaoEstoque; acoes: Aco
   );
 }
 
-function CardPreparacao({ p, acoes }: { p: PreparacaoEstoque; acoes: Acoes }) {
+function CardFicha({ p, acoes, verFicha }: { p: FichaEstoque; acoes: Acoes; verFicha: string }) {
   const c = p.cadastro;
   const sit = situacao(p);
   const s = SITUACOES[sit];
@@ -565,20 +618,28 @@ function CardPreparacao({ p, acoes }: { p: PreparacaoEstoque; acoes: Acoes }) {
           href={`/modulo-precificacao/receitas/ficha/${p.fichaId}`}
           className="border-t py-2 text-center text-xs font-semibold transition-colors hover:bg-muted"
         >
-          Ver receita
+          {verFicha}
         </Link>
       )}
     </li>
   );
 }
 
-function TabelaPreparacoes({ itens, acoes }: { itens: PreparacaoEstoque[]; acoes: Acoes }) {
+function TabelaFichas({
+  itens,
+  acoes,
+  rotuloColuna,
+}: {
+  itens: FichaEstoque[];
+  acoes: Acoes;
+  rotuloColuna: string;
+}) {
   return (
     <div className="overflow-x-auto rounded-2xl bg-card ring-1 ring-foreground/10">
       <table className="w-full min-w-[880px] text-sm">
         <thead className="text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
           <tr className="border-b">
-            <th className="px-4 py-3">Preparação</th>
+            <th className="px-4 py-3">{rotuloColuna}</th>
             <th className="px-3 py-3 text-center">Quantidade</th>
             <th className="px-3 py-3 text-right">Valor</th>
             <th className="w-44 px-3 py-3">Nível</th>

@@ -25,9 +25,9 @@ import {
   registrarProducao,
   salvarCadastroEstoque,
   type ResumoProducao,
-} from "../_comum/actions";
-import { Alternador, CaixaSaldo, CampoData, CampoPosicao, CampoResponsaveis } from "../_comum/campos";
-import { CampoQtd, ModalBase, numero, SecaoMinimo, textoQtd } from "../_comum/modais";
+} from "./actions";
+import { Alternador, CaixaSaldo, CampoData, CampoPosicao, CampoResponsaveis } from "./campos";
+import { CampoQtd, CampoTexto, ModalBase, numero, SecaoMinimo, textoQtd } from "./modais";
 import {
   formatarCustoUnitario,
   formatarQtd,
@@ -36,13 +36,13 @@ import {
   unidadeCurta,
   type ModoMinimo,
   type Posicao,
-  type PreparacaoEstoque,
+  type FichaEstoque,
   type Responsavel,
   type UnidadeDigitada,
-} from "../_comum/tipos";
+} from "./tipos";
 
 const arred3 = (n: number) => Math.round(n * 1000) / 1000;
-const LINK_RECEITA = (p: PreparacaoEstoque) => `/modulo-precificacao/receitas/ficha/${p.fichaId}`;
+const LINK_RECEITA = (p: FichaEstoque) => `/modulo-precificacao/receitas/ficha/${p.fichaId}`;
 
 // ------------------------------------------------------------ Registrar produção
 
@@ -54,7 +54,7 @@ export function ModalProducao({
   onFechar,
   onProduzido,
 }: {
-  preparacao: PreparacaoEstoque;
+  preparacao: FichaEstoque;
   posicoes: Posicao[];
   responsaveis: Responsavel[];
   onPosicaoCriada: (p: Posicao) => void;
@@ -135,8 +135,8 @@ export function ModalProducao({
             <p className="text-sm font-medium">Unidade de produção</p>
             <p className="text-xs text-muted-foreground">
               {g
-                ? `1 un. ≈ ${formatarQtd(Math.round(g * 10) / 10)} g (peso total ÷ rendimento da receita)`
-                : "Sem peso total na receita: a produção é contada em unidades."}
+                ? `1 un. ≈ ${formatarQtd(Math.round(g * 10) / 10)} g (peso total ÷ rendimento da ficha)`
+                : "Sem peso total na ficha: a produção é contada em unidades."}
             </p>
           </div>
           {g && (
@@ -207,7 +207,7 @@ export function ModalProducao({
       <CampoPosicao
         id="producao-posicao"
         rotulo="Localização"
-        descricao="Onde a preparação fica guardada."
+        descricao={p.tipo === "produto" ? "Onde o produto fica guardado." : "Onde a preparação fica guardada."}
         posicoes={posicoes}
         valor={posicaoId}
         onValor={setPosicaoId}
@@ -216,22 +216,19 @@ export function ModalProducao({
       />
 
       <CampoModal id="producao-obs" rotulo="Observações" erro={erros.observacao}>
-        <textarea
+        <CampoTexto
           id="producao-obs"
-          value={observacao}
-          maxLength={500}
-          rows={2}
-          onChange={(e) => setObservacao(e.target.value)}
+          valor={observacao}
+          onValor={setObservacao}
           placeholder="Ex.: fornada da manhã"
-          className="w-full resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
       </CampoModal>
 
       <p className="flex gap-2 rounded-xl bg-primary-soft p-3 text-xs text-foreground">
         <Info className="mt-px size-4 shrink-0 text-primary" />
         {p.insumosNaFicha
-          ? "Saem automaticamente, na proporção produzida e do lote mais antigo: os ingredientes e embalagens que estão no Estoque de insumos e as massas e recheios usados na receita, do Estoque de preparações."
-          : "Esta receita não tem ingredientes, embalagens nem receitas vinculadas: nada sai do estoque."}
+          ? "Saem automaticamente, na proporção produzida e do lote mais antigo: os ingredientes e embalagens que estão no Estoque de insumos e as receitas e produtos usados na ficha, dos estoques de preparações e de produtos."
+          : "Esta ficha não tem ingredientes, embalagens nem receitas vinculadas: nada sai do estoque."}
       </p>
     </ModalBase>
   );
@@ -244,7 +241,7 @@ export function ModalProduzido({
   resumo,
   onFechar,
 }: {
-  preparacao: PreparacaoEstoque;
+  preparacao: FichaEstoque;
   resumo: ResumoProducao;
   onFechar: () => void;
 }) {
@@ -267,17 +264,18 @@ export function ModalProduzido({
             <p className="flex gap-2 rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground">
               <Info className="mt-px size-4 shrink-0" />
               {resumo.foraDoEstoque.length
-                ? "Nenhum insumo desta receita está no Estoque de insumos, então nada foi baixado."
-                : "Esta receita não tem ingredientes, embalagens nem receitas vinculadas, então nada foi baixado."}
+                ? "Nenhum insumo desta ficha está no Estoque de insumos, então nada foi baixado."
+                : "Esta ficha não tem ingredientes, embalagens nem receitas vinculadas, então nada foi baixado."}
             </p>
           ) : (
             <>
+              <ListaBaixados titulo="Saiu do Estoque de produtos" itens={resumo.baixados.filter((b) => b.origem === "produto")} />
               <ListaBaixados titulo="Saiu do Estoque de preparações" itens={resumo.baixados.filter((b) => b.origem === "preparacao")} />
               <ListaBaixados titulo="Saiu do Estoque de insumos" itens={resumo.baixados.filter((b) => b.origem === "insumo")} />
               {faltas.length > 0 && (
                 <p className="flex gap-2 rounded-xl bg-destructive/10 p-3 text-xs text-destructive">
                   <TriangleAlert className="mt-px size-4 shrink-0" />
-                  O saldo não cobria toda a receita: saiu só o que havia. Confira o estoque desses
+                  O saldo não cobria toda a ficha: saiu só o que havia. Confira o estoque desses
                   itens.
                 </p>
               )}
@@ -336,14 +334,14 @@ function ListaBaixados({ titulo, itens }: { titulo: string; itens: ResumoProduca
 
 // ------------------------------------------------------------ Configurar (mínimo e posição)
 
-export function ModalConfigurarPreparacao({
+export function ModalConfigurarFicha({
   preparacao: p,
   posicoes,
   onPosicaoCriada,
   onFechar,
   onConcluido,
 }: {
-  preparacao: PreparacaoEstoque;
+  preparacao: FichaEstoque;
   posicoes: Posicao[];
   onPosicaoCriada: (p: Posicao) => void;
   onFechar: () => void;
@@ -399,16 +397,18 @@ export function ModalConfigurarPreparacao({
       <div className="flex gap-3 rounded-xl border border-highlight/40 bg-highlight-soft/60 p-4 text-sm">
         <CircleCheck className="mt-0.5 size-5 shrink-0 text-highlight-strong" />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">Receita &quot;{p.nome}&quot;</p>
+          <p className="font-semibold">
+            {p.tipo === "produto" ? "Produto" : "Receita"} &quot;{p.nome}&quot;
+          </p>
           <p className="text-xs text-muted-foreground">
-            {p.categoria} · contada em unidades (rendimento da receita) · custo{" "}
+            {p.categoria} · contado em unidades (rendimento da ficha) · custo{" "}
             {formatarCustoUnitario(p.custoUnitario)}/un.
           </p>
           <Link
             href={LINK_RECEITA(p)}
             className="mt-1 inline-flex items-center gap-0.5 text-xs font-semibold text-amber-700 hover:underline"
           >
-            Nome, rendimento e ingredientes são alterados na receita
+            Nome, rendimento e ingredientes são alterados na ficha técnica
             <ArrowUpRight className="size-3" />
           </Link>
         </div>

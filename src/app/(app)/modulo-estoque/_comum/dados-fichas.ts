@@ -5,27 +5,34 @@ import {
   listarCategoriasFicha,
 } from "../../modulo-precificacao/receitas/dados";
 import { gramasPorUnidadeFicha } from "../../modulo-precificacao/receitas/calculo";
-import { carregarCadastros, listarApoio } from "../_comum/dados";
-import type { Posicao, PreparacaoEstoque, Responsavel } from "../_comum/tipos";
+import { carregarCadastros, listarApoio } from "./dados";
+import type { AlvoFicha, FichaEstoque, Posicao, Responsavel } from "./tipos";
 
-/** Massas e recheios do Precificar, cada um com o estoque (ou null, nunca produzido). */
-export async function carregarEstoquePreparacoes(negocioId: string): Promise<{
-  preparacoes: PreparacaoEstoque[];
+/**
+ * Fichas do Precificar com o estoque de cada uma (null = nunca produzida):
+ * massas e recheios (preparações) ou produtos.
+ */
+export async function carregarEstoqueFichas(
+  negocioId: string,
+  alvo: AlvoFicha,
+): Promise<{
+  fichas: FichaEstoque[];
   categorias: string[];
   posicoes: Posicao[];
   responsaveis: Responsavel[];
 }> {
-  const [{ fichas, resultados }, catMassa, catRecheio, cadastros, apoio] = await Promise.all([
+  const [{ fichas, resultados }, catMassa, catRecheio, catProduto, cadastros, apoio] = await Promise.all([
     carregarTudo(negocioId),
     listarCategoriasFicha(negocioId, "massa"),
     listarCategoriasFicha(negocioId, "recheio"),
+    listarCategoriasFicha(negocioId, "produto"),
     carregarCadastros(negocioId, "ficha"),
     listarApoio(negocioId),
   ]);
-  const nomeCategoria = new Map([...catMassa, ...catRecheio].map((c) => [c.id, c.nome]));
+  const nomeCategoria = new Map([...catMassa, ...catRecheio, ...catProduto].map((c) => [c.id, c.nome]));
 
-  const preparacoes: PreparacaoEstoque[] = fichas.flatMap((f) =>
-    f.tipo === "produto"
+  const lista: FichaEstoque[] = fichas.flatMap((f) =>
+    (f.tipo === "produto") !== (alvo === "produto")
       ? []
       : [
           {
@@ -37,14 +44,14 @@ export async function carregarEstoquePreparacoes(negocioId: string): Promise<{
             gramasPorUnidade: gramasPorUnidadeFicha(f),
             custoUnitario: resultados.get(f.id)?.custoPorcao ?? 0,
             insumosNaFicha: f.itens.filter(
-              (i) => i.tipo === "ingrediente" || i.tipo === "embalagem" || i.tipo === "receita",
+              (i) => i.tipo !== "mao_obra" && i.tipo !== "equipamento",
             ).length,
             cadastro: cadastros.get(f.id) ?? null,
           },
         ],
   );
-  const categorias = [...new Set(preparacoes.map((p) => p.categoria))].sort((a, b) =>
+  const categorias = [...new Set(lista.map((p) => p.categoria))].sort((a, b) =>
     a.localeCompare(b, "pt-BR"),
   );
-  return { preparacoes, categorias, ...apoio };
+  return { fichas: lista, categorias, ...apoio };
 }
