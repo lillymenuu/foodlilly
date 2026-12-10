@@ -1,11 +1,13 @@
 "use client";
 
-import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ArrowLeftRight,
   ArrowUpRight,
   CalendarClock,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   LayoutGrid,
   Minus,
@@ -54,6 +56,9 @@ const ordens = {
 type Ordem = keyof typeof ordens;
 type Filtro = "todos" | "estoque" | "repor" | "pendentes";
 
+/** Itens por página (grade e lista). */
+const POR_PAGINA = 20;
+
 type Modal =
   | { tipo: "cadastro"; insumoId?: string }
   | { tipo: "entrada" | "baixa" | "transferir" | "detalhes" | "remover"; insumoId: string }
@@ -95,9 +100,24 @@ export function TelaEstoqueInsumos({
   posicoes: Posicao[];
   responsaveis: Responsavel[];
 }) {
-  const [busca, setBusca] = useState("");
-  const [ordem, setOrdem] = useState<Ordem>("situacao");
-  const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [busca, setBuscaEstado] = useState("");
+  const [ordem, setOrdemEstado] = useState<Ordem>("situacao");
+  const [filtro, setFiltroEstado] = useState<Filtro>("todos");
+  const [pagina, setPagina] = useState(1);
+  const topoLista = useRef<HTMLElement>(null);
+  // Mudar a busca, a ordem ou o filtro volta para a primeira página.
+  const setBusca = (v: string) => {
+    setBuscaEstado(v);
+    setPagina(1);
+  };
+  const setOrdem = (v: Ordem) => {
+    setOrdemEstado(v);
+    setPagina(1);
+  };
+  const setFiltro = (v: Filtro) => {
+    setFiltroEstado(v);
+    setPagina(1);
+  };
   const [modal, setModal] = useState<Modal>(null);
   // Posições criadas nos modais aparecem na hora (o refresh traz a lista nova depois).
   const [criadas, setCriadas] = useState<Posicao[]>([]);
@@ -150,6 +170,15 @@ export function TelaEstoqueInsumos({
           return a.categoria.localeCompare(b.categoria, "pt-BR") || compararNome(a, b);
       }
     });
+
+  const totalPaginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
+  // A lista pode encolher (ex.: um pendente foi cadastrado): fica na última página que existe.
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const daPagina = visiveis.slice((paginaAtual - 1) * POR_PAGINA, paginaAtual * POR_PAGINA);
+  function irPara(p: number) {
+    setPagina(p);
+    topoLista.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   const doModal =
     modal && "insumoId" in modal && modal.insumoId
@@ -227,7 +256,7 @@ export function TelaEstoqueInsumos({
         onNovo={() => setModal({ tipo: "cadastro" })}
       />
 
-      <section className="flex flex-col gap-4">
+      <section ref={topoLista} className="flex scroll-mt-20 flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
             {visiveis.length === itens.length
@@ -290,8 +319,8 @@ export function TelaEstoqueInsumos({
             onNovo={() => setFiltro("todos")}
           />
         ) : visao === "grade" ? (
-          <ul className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 min-[1400px]:grid-cols-4">
-            {visiveis.map((i) =>
+          <ul className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {daPagina.map((i) =>
               cadastrado(i) ? (
                 <CardEstoque key={i.insumoId} item={i} acoes={acoes} />
               ) : (
@@ -300,7 +329,17 @@ export function TelaEstoqueInsumos({
             )}
           </ul>
         ) : (
-          <TabelaEstoque itens={visiveis} acoes={acoes} />
+          <TabelaEstoque itens={daPagina} acoes={acoes} />
+        )}
+        {totalPaginas > 1 && (
+          <Paginacao
+            pagina={paginaAtual}
+            total={totalPaginas}
+            inicio={(paginaAtual - 1) * POR_PAGINA + 1}
+            fim={Math.min(paginaAtual * POR_PAGINA, visiveis.length)}
+            itens={visiveis.length}
+            onPagina={irPara}
+          />
         )}
       </section>
 
@@ -419,7 +458,7 @@ function Nivel({ c, unidade }: { c: CadastroEstoque; unidade: string }) {
 function BotoesMov({ item, acoes, compacto }: { item: Cadastrado; acoes: Acoes; compacto?: boolean }) {
   const base = compacto
     ? "h-8 gap-1 px-2.5 text-xs"
-    : "h-auto flex-col gap-1 py-2 text-xs";
+    : "h-auto flex-col gap-0.5 px-1 py-1.5 text-[11px]";
   return (
     <>
       <Button
@@ -462,22 +501,22 @@ function CardEstoque({ item, acoes }: { item: Cadastrado; acoes: Acoes }) {
     <li className="flex flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10 transition-shadow hover:shadow-md">
       <span
         className={cn(
-          "mx-auto rounded-b-lg px-3 py-1 text-[10px] font-bold tracking-wider uppercase",
+          "mx-auto rounded-b-lg px-2.5 py-0.5 text-[9px] font-bold tracking-wider uppercase",
           s.selo,
         )}
       >
         {s.rotulo}
       </span>
-      <div className="flex flex-1 flex-col gap-3 px-4 pt-2 pb-4">
+      <div className="flex flex-1 flex-col gap-2.5 px-3 pt-1.5 pb-3">
         <div className="min-w-0">
-          <h3 className="truncate font-semibold uppercase" title={item.nome}>
+          <h3 className="truncate text-sm font-semibold uppercase" title={item.nome}>
             {item.nome}
           </h3>
-          <p className="truncate text-xs text-muted-foreground">{item.categoria}</p>
+          <p className="truncate text-[11px] text-muted-foreground">{item.categoria}</p>
         </div>
-        <div className="py-1 text-center">
-          <p className="text-4xl font-bold tracking-tight tabular-nums">{formatarQtd(c.quantidade)}</p>
-          <p className="text-sm text-muted-foreground">{nomeUnidade(item.unidade, c.quantidade)}</p>
+        <div className="text-center">
+          <p className="text-3xl font-bold tracking-tight tabular-nums">{formatarQtd(c.quantidade)}</p>
+          <p className="text-xs text-muted-foreground">{nomeUnidade(item.unidade, c.quantidade)}</p>
           {validade && (
             <p className={cn("mt-1 flex items-center justify-center gap-1 text-xs font-semibold", validade.classe)}>
               <CalendarClock className="size-3.5" />
@@ -488,20 +527,20 @@ function CardEstoque({ item, acoes }: { item: Cadastrado; acoes: Acoes }) {
         <div className="mt-auto">
           <Nivel c={c} unidade={unidadeCurta(item.unidade)} />
         </div>
-        <div>
+        <div className="flex items-baseline justify-between gap-2">
           <p className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-            Valor em estoque
+            Valor
           </p>
-          <p className="font-bold tabular-nums">{formatarMoeda(c.valor)}</p>
+          <p className="text-sm font-bold tabular-nums">{formatarMoeda(c.valor)}</p>
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-1.5">
           <BotoesMov item={item} acoes={acoes} />
         </div>
       </div>
       <button
         type="button"
         onClick={() => acoes.detalhes(item)}
-        className="border-t py-2.5 text-xs font-semibold transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+        className="border-t py-2 text-xs font-semibold transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
       >
         Ver detalhes
       </button>
@@ -512,19 +551,19 @@ function CardEstoque({ item, acoes }: { item: Cadastrado; acoes: Acoes }) {
 function CardPendente({ item, onConcluir }: { item: ItemEstoque; onConcluir: () => void }) {
   return (
     <li className="flex flex-col overflow-hidden rounded-2xl border-2 border-dashed border-highlight/50 bg-card">
-      <span className="mx-auto rounded-b-lg bg-highlight-soft px-3 py-1 text-[10px] font-bold tracking-wider text-highlight-foreground uppercase">
+      <span className="mx-auto rounded-b-lg bg-highlight-soft px-2.5 py-0.5 text-[9px] font-bold tracking-wider text-highlight-foreground uppercase">
         Cadastro pendente
       </span>
-      <div className="flex flex-1 flex-col gap-3 px-4 pt-2 pb-4">
+      <div className="flex flex-1 flex-col gap-2.5 px-3 pt-1.5 pb-3">
         <div className="min-w-0">
-          <h3 className="truncate font-semibold uppercase" title={item.nome}>
+          <h3 className="truncate text-sm font-semibold uppercase" title={item.nome}>
             {item.nome}
           </h3>
-          <p className="truncate text-xs text-muted-foreground">Insumos · {item.categoria}</p>
+          <p className="truncate text-[11px] text-muted-foreground">Insumos · {item.categoria}</p>
         </div>
-        <div className="flex flex-1 flex-col items-center justify-center gap-1.5 py-3 text-center text-muted-foreground">
-          <Package className="size-9 opacity-60" />
-          <p className="text-sm">Sem estoque cadastrado</p>
+        <div className="flex flex-1 flex-col items-center justify-center gap-1 py-1 text-center text-muted-foreground">
+          <Package className="size-7 opacity-60" />
+          <p className="text-xs">Sem estoque cadastrado</p>
           <p className="text-[11px]">
             Custo de referência: {formatarCustoUnitario(item.custoReferencia)}/
             {unidadeCurta(item.unidade)}
@@ -533,7 +572,7 @@ function CardPendente({ item, onConcluir }: { item: ItemEstoque; onConcluir: () 
         <Button
           variant="outline"
           onClick={onConcluir}
-          className="h-10 border-dashed border-highlight bg-highlight-soft/50 font-semibold text-highlight-foreground hover:bg-highlight-soft"
+          className="h-9 border-dashed border-highlight bg-highlight-soft/50 text-xs font-semibold text-highlight-foreground hover:bg-highlight-soft"
         >
           <Plus data-icon="inline-start" />
           Concluir cadastro
@@ -541,7 +580,7 @@ function CardPendente({ item, onConcluir }: { item: ItemEstoque; onConcluir: () 
       </div>
       <Link
         href="/modulo-precificacao/insumos"
-        className="flex items-center justify-center gap-1 border-t py-2.5 text-xs font-semibold transition-colors hover:bg-muted"
+        className="flex items-center justify-center gap-1 border-t py-2 text-xs font-semibold transition-colors hover:bg-muted"
       >
         Ver em Insumos
         <ArrowUpRight className="size-3" />
@@ -659,5 +698,87 @@ function TabelaEstoque({ itens, acoes }: { itens: ItemEstoque[]; acoes: Acoes })
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Páginas: anterior, números (com "…" quando são muitas) e próxima. */
+function Paginacao({
+  pagina,
+  total,
+  inicio,
+  fim,
+  itens,
+  onPagina,
+}: {
+  pagina: number;
+  total: number;
+  inicio: number;
+  fim: number;
+  itens: number;
+  onPagina: (p: number) => void;
+}) {
+  // Primeira, última e as vizinhas da atual; o resto vira "…".
+  const numeros = Array.from({ length: total }, (_, i) => i + 1).filter(
+    (n) => n === 1 || n === total || Math.abs(n - pagina) <= 1,
+  );
+  const comReticencias = numeros.flatMap((n, i) =>
+    i > 0 && n - numeros[i - 1] > 1 ? (["…", n] as const) : ([n] as const),
+  );
+  const botao =
+    "flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40";
+  return (
+    <nav
+      aria-label="Páginas"
+      className="flex flex-col items-center justify-between gap-3 sm:flex-row"
+    >
+      <p className="text-sm text-muted-foreground tabular-nums">
+        Mostrando {inicio}–{fim} de {itens}
+      </p>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onPagina(pagina - 1)}
+          disabled={pagina === 1}
+          className={cn(botao, "gap-1 bg-card ring-1 ring-foreground/10 hover:bg-muted")}
+          aria-label="Página anterior"
+        >
+          <ChevronLeft className="size-4" />
+          <span className="hidden sm:inline">Anterior</span>
+        </button>
+        {comReticencias.map((n, i) =>
+          n === "…" ? (
+            <span key={`r${i}`} className="px-1 text-muted-foreground" aria-hidden>
+              …
+            </span>
+          ) : (
+            <button
+              key={n}
+              type="button"
+              onClick={() => onPagina(n)}
+              aria-current={n === pagina ? "page" : undefined}
+              aria-label={`Página ${n}`}
+              className={cn(
+                botao,
+                n === pagina
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-card ring-1 ring-foreground/10 hover:bg-muted",
+              )}
+            >
+              {n}
+            </button>
+          ),
+        )}
+        <button
+          type="button"
+          onClick={() => onPagina(pagina + 1)}
+          disabled={pagina === total}
+          className={cn(botao, "gap-1 bg-card ring-1 ring-foreground/10 hover:bg-muted")}
+          aria-label="Próxima página"
+        >
+          <span className="hidden sm:inline">Próxima</span>
+          <ChevronRight className="size-4" />
+        </button>
+      </div>
+    </nav>
   );
 }
