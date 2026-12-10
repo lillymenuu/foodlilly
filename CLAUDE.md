@@ -109,7 +109,8 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 ## Simulador de promoções (`modulo-precificacao/simulador/`)
 
 - Combo com **produtos do catálogo** (fichas de produto; custo de 1 unidade = custo de fabricação da ficha, `custoPorcao × (1 + alíquota fixa)`, e a parte de embalagem) e **itens industrializados** (nome + custo, comprados prontos), com quantidade − / +. Preço do combo com máscara de dinheiro; "Vendidos separados" soma os preços das fichas e mostra o desconto.
-- Conta em `calculo.ts` (puro): sobra = preço − custos − imposto − maquineta; **margem = sobra ÷ preço** (a mesma da ficha); preço para a **margem meta** do negócio (`negocios.margem_meta`, a dos Relatórios) = custo ÷ (1 − meta − imposto − taxa), com "Usar este preço"; apps = preço ÷ (1 − taxa do app). Resultado ao vivo (sem botão "Calcular").
+- Conta em `calculo.ts` (puro): sobra = preço − custos − imposto − maquineta; **margem = sobra ÷ preço** (a mesma da ficha); preço para a **margem meta** do negócio (`negocios.margem_meta`, a dos Relatórios) = custo ÷ (1 − meta − imposto − taxa), com "Usar este preço"; apps = preço ÷ (1 − taxa do app).
+- Custo do produto = `preco.fabricacao` da ficha, que já segue a **embalagem no preço**: fora do preço, a embalagem não entra; repassada, ela fica fora do custo com meta e soma ao preço meta como embalagem ÷ (1 − imposto − taxa − margem da embalagem), igual à ficha. Resultado ao vivo (sem botão "Calcular").
 - Taxas vêm de Dados de entrada; "Alterar taxas" muda só a simulação. Barra "Para onde vai o dinheiro" com `--serie-1..5` na ordem fixa.
 - Tabela `simulacoes` (nome, `itens` jsonb `ItemSimulacao`, preço, imposto/taxa só quando diferentes das do negócio). Custos **não** ficam gravados: ao abrir, vêm das fichas atuais. Nome vazio salva como `Simulacao_DDMMAAAA_HHMM`. Modal "Simulações salvas" (abrir, excluir); Compartilhar copia o resumo ou abre o WhatsApp.
 

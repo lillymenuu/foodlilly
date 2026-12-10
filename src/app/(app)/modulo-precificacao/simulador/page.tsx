@@ -52,7 +52,7 @@ async function Conteudo() {
   const nomeCategoria = new Map(categorias.map((c) => [c.id, c.nome]));
   const p = contexto.parametros;
 
-  // Custo de 1 unidade = custo de fabricação da ficha (custo por porção + custos fixos).
+  // Custo de 1 unidade = custo de fabricação da ficha (com custos fixos e o modo da embalagem).
   const catalogo: ProdutoCatalogo[] = [];
   for (const f of fichas) {
     if (f.tipo !== "produto") continue;
@@ -63,8 +63,14 @@ async function Conteudo() {
       id: f.id,
       nome: f.nome,
       categoria: nomeCategoria.get(f.categoriaId ?? "") ?? "Sem categoria",
-      custo: r.custoPorcao * (1 + p.aliquotaFixa),
-      embalagem: r.custos.embalagem / porcao,
+      custo: r.preco?.fabricacao ?? r.custoPorcao * (1 + p.aliquotaFixa),
+      // Embalagem fora do preço (venda no balcão) não entra no custo da ficha.
+      embalagem:
+        r.preco?.embalagemModo === "fora" ? 0 : r.custos.embalagem / porcao,
+      margemEmbalagemRepassada:
+        r.preco?.embalagemModo === "repassar"
+          ? (f.margemEmbalagem ?? 0) / 100
+          : null,
       preco: r.preco?.valido && r.preco.preco > 0 ? r.preco.preco : null,
     });
   }

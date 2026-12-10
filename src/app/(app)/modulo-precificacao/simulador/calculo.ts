@@ -13,6 +13,8 @@ export type ProdutoCatalogo = {
   custo: number;
   /** Parte do custo que é embalagem. */
   embalagem: number;
+  /** Embalagem repassada ao cliente na ficha: margem dela (0 a 1); null = com a margem do produto. */
+  margemEmbalagemRepassada: number | null;
   /** Preço de venda calculado na ficha, quando há. */
   preco: number | null;
 };
@@ -42,7 +44,10 @@ export type ResultadoSimulacao = {
   sobra: number;
   /** Sobra ÷ preço (a margem da ficha). */
   margem: number;
-  /** Preço para chegar na margem meta (null quando meta + taxas >= 100%). */
+  /**
+   * Preço para chegar na margem meta (null quando meta + taxas >= 100%).
+   * Embalagem repassada na ficha entra como lá: custo ÷ (1 − imposto − taxa − margem dela).
+   */
   precoMeta: number | null;
   apps: { nome: string; taxa: number; preco: number }[];
 };
@@ -50,9 +55,21 @@ export type ResultadoSimulacao = {
 /** Custo, nome e embalagem de 1 unidade de um item (null se o produto sumiu do catálogo). */
 export function dadosDoItem(item: ItemCombo, catalogo: Map<string, ProdutoCatalogo>) {
   if (item.tipo === "industrializado")
-    return { nome: item.nome, custo: item.custo, embalagem: 0 };
+    return {
+      nome: item.nome,
+      custo: item.custo,
+      embalagem: 0,
+      margemEmbalagemRepassada: null,
+    };
   const p = catalogo.get(item.fichaId);
-  return p ? { nome: p.nome, custo: p.custo, embalagem: p.embalagem } : null;
+  return p
+    ? {
+        nome: p.nome,
+        custo: p.custo,
+        embalagem: p.embalagem,
+        margemEmbalagemRepassada: p.margemEmbalagemRepassada,
+      }
+    : null;
 }
 
 export function custoDoCombo(itens: ItemCombo[], catalogo: Map<string, ProdutoCatalogo>) {
@@ -70,13 +87,29 @@ export function simular(
   let custoProdutos = 0;
   let embalagens = 0;
   let industrializados = 0;
+  // Preço meta: embalagens repassadas somam à parte, cada uma com a margem dela.
+  let custoComMeta = 0;
+  let precoRepassado = 0;
+  let repasseValido = true;
   for (const i of itens) {
     const d = dadosDoItem(i, catalogo);
     if (!d) continue;
-    if (i.tipo === "industrializado") industrializados += d.custo * i.quantidade;
-    else {
-      embalagens += d.embalagem * i.quantidade;
-      custoProdutos += (d.custo - d.embalagem) * i.quantidade;
+    if (i.tipo === "industrializado") {
+      industrializados += d.custo * i.quantidade;
+      custoComMeta += d.custo * i.quantidade;
+      continue;
+    }
+    embalagens += d.embalagem * i.quantidade;
+    custoProdutos += (d.custo - d.embalagem) * i.quantidade;
+    if (d.margemEmbalagemRepassada === null) {
+      custoComMeta += d.custo * i.quantidade;
+    } else {
+      custoComMeta += (d.custo - d.embalagem) * i.quantidade;
+      const divisor =
+        1 - d.margemEmbalagemRepassada - taxas.imposto - taxas.taxaCredito;
+      if (divisor > 0.0001)
+        precoRepassado += (d.embalagem * i.quantidade) / divisor;
+      else if (d.embalagem > 0) repasseValido = false;
     }
   }
   const custoTotal = custoProdutos + embalagens + industrializados;
@@ -95,7 +128,10 @@ export function simular(
     taxaCredito,
     sobra,
     margem: preco > 0 ? sobra / preco : 0,
-    precoMeta: divisorMeta > 0.0001 ? custoTotal / divisorMeta : null,
+    precoMeta:
+      divisorMeta > 0.0001 && repasseValido
+        ? custoComMeta / divisorMeta + precoRepassado
+        : null,
     // Mesmo cálculo da ficha para os apps: preço ÷ (1 − taxa do app).
     apps: apps.map((a) => ({
       ...a,
