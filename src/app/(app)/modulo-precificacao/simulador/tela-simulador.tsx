@@ -4,17 +4,19 @@ import { useLayoutEffect, useMemo, useState, useTransition } from "react";
 import {
   ChevronDown,
   Copy,
+  FileSpreadsheet,
+  FileText,
   FilePlus2,
   FolderOpen,
   Info,
   LoaderCircle,
-  MessageCircle,
   Minus,
   Package,
   Plus,
   Save,
   Share2,
   ShoppingCart,
+  Smartphone,
   Sparkles,
   Trash2,
   TrendingUp,
@@ -26,7 +28,10 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -41,6 +46,7 @@ import {
 
 import { classificarMargem } from "../receitas/calculo";
 import { salvarSimulacao } from "./actions";
+import { baixarExcelSimulacao, baixarPdfSimulacao } from "./arquivos";
 import {
   custoDoCombo,
   dadosDoItem,
@@ -352,6 +358,7 @@ export function TelaSimulador({
                 taxas={taxas}
                 taxasPadrao={taxasPadrao}
                 negocio={negocio}
+                margemMeta={margemMeta}
                 onSalva={(id, n) => {
                   setSimId(id);
                   setNome(n);
@@ -689,6 +696,7 @@ function CardGuardar({
   taxas,
   taxasPadrao,
   negocio,
+  margemMeta,
   onSalva,
 }: {
   r: ResultadoSimulacao;
@@ -700,9 +708,11 @@ function CardGuardar({
   taxas: Taxas;
   taxasPadrao: Taxas;
   negocio: string;
+  margemMeta: number;
   onSalva: (id: string, nome: string) => void;
 }) {
   const [salvando, iniciar] = useTransition();
+  const [gerando, iniciarArquivo] = useTransition();
 
   function salvar() {
     const n = nome.trim() || nomePadrao();
@@ -747,6 +757,56 @@ function CardGuardar({
     ].join("\n");
   }
 
+  const titulo = () => nome.trim() || "Simulação de promoção";
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(texto());
+      notificar.sucesso("Resumo copiado", "Cole onde quiser.");
+    } catch {
+      notificar.erro("Não foi possível copiar", "Tente de novo.");
+    }
+  }
+
+  /** Abre o compartilhar do aparelho (WhatsApp, e-mail...); sem ele, copia o resumo. */
+  async function enviar() {
+    if (!navigator.share) {
+      await copiar();
+      return;
+    }
+    try {
+      await navigator.share({ title: titulo(), text: texto() });
+    } catch (erro) {
+      // Fechar o compartilhar sem escolher não é erro.
+      if ((erro as Error)?.name !== "AbortError") await copiar();
+    }
+  }
+
+  function baixar(formato: "pdf" | "excel") {
+    const dados = {
+      nome: titulo(),
+      negocio,
+      itens: itens.flatMap((i) => {
+        const d = dadosDoItem(i, catalogo);
+        return d
+          ? [{ nome: d.nome, tipo: i.tipo, quantidade: i.quantidade, custo: d.custo }]
+          : [];
+      }),
+      r,
+      taxas,
+      margemMeta,
+    };
+    iniciarArquivo(async () => {
+      try {
+        if (formato === "pdf") await baixarPdfSimulacao(dados);
+        else await baixarExcelSimulacao(dados);
+      } catch (erro) {
+        console.error("Erro ao gerar arquivo", erro);
+        notificar.erro("Não foi possível gerar o arquivo", "Tente de novo.");
+      }
+    });
+  }
+
   return (
     <section className="flex flex-col gap-4 rounded-2xl border bg-card p-5 sm:p-6">
       <h2 className="text-lg font-semibold">Guardar esta simulação</h2>
@@ -776,33 +836,38 @@ function CardGuardar({
           {simId ? "Salvar alterações" : "Salvar"}
         </Button>
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="lg" className="h-11" />}>
-            <Share2 data-icon="inline-start" />
+          <DropdownMenuTrigger
+            render={<Button variant="outline" size="lg" className="h-11" disabled={gerando} />}
+          >
+            {gerando ? (
+              <LoaderCircle className="animate-spin" data-icon="inline-start" />
+            ) : (
+              <Share2 data-icon="inline-start" />
+            )}
             Compartilhar
             <ChevronDown data-icon="inline-end" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuItem
-              onClick={async () => {
-                await navigator.clipboard.writeText(texto());
-                notificar.sucesso("Resumo copiado", "Cole onde quiser.");
-              }}
-            >
+            <DropdownMenuItem onClick={copiar}>
               <Copy />
               Copiar resumo
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() =>
-                window.open(
-                  `https://wa.me/?text=${encodeURIComponent(texto())}`,
-                  "_blank",
-                  "noopener,noreferrer",
-                )
-              }
-            >
-              <MessageCircle />
-              Enviar pelo WhatsApp
+            <DropdownMenuItem onClick={enviar}>
+              <Smartphone />
+              Enviar pelo aparelho
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Baixar arquivo</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => baixar("pdf")}>
+                <FileText />
+                PDF
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => baixar("excel")}>
+                <FileSpreadsheet />
+                Excel
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
