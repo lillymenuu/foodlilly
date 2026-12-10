@@ -1,9 +1,26 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 
-import { EmBreve } from "@/components/em-breve";
+import { obterNegocioAtualId } from "@/lib/negocio-atual";
+
+import { CarregandoEstoqueFichas } from "../_comum/carregando";
+import { carregarPosicoes } from "./dados";
+import { TelaPosicoes } from "./tela-posicoes";
 
 export const metadata: Metadata = { title: "Posições · foodlilly" };
 
 export default function Page() {
-  return <EmBreve href="/modulo-estoque/posicoes" />;
+  return (
+    <Suspense fallback={<CarregandoEstoqueFichas />}>
+      <Conteudo />
+    </Suspense>
+  );
+}
+
+async function Conteudo() {
+  await connection(); // dados do negócio: sempre lidos na hora
+  const negocioId = await obterNegocioAtualId();
+  const dados = await carregarPosicoes(negocioId);
+  return <TelaPosicoes {...dados} />;
 }

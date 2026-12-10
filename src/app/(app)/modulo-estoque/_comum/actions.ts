@@ -9,6 +9,8 @@ import type { ResultadoSalvar } from "@/lib/validacao";
 import {
   baixaOp,
   criarPosicaoOp,
+  excluirPosicaoOp,
+  renomearPosicaoOp,
   entradaOp,
   movimentosOp,
   producaoOp,
@@ -62,4 +64,12 @@ export async function listarMovimentos(itemId: string): Promise<MovimentoLista[]
 
 export async function registrarProducao(dados: z.input<typeof esquemaProducao>) {
   return depois(await producaoOp(await obterNegocioAtualId(), dados));
+}
+
+export async function renomearPosicao(posicaoId: string, nome: string) {
+  return depois(await renomearPosicaoOp(await obterNegocioAtualId(), posicaoId, nome));
+}
+
+export async function excluirPosicao(posicaoId: string) {
+  return depois(await excluirPosicaoOp(await obterNegocioAtualId(), posicaoId));
 }

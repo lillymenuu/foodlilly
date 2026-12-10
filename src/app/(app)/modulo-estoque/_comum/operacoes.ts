@@ -128,6 +128,49 @@ export async function criarPosicaoOp(
   }
 }
 
+const nomePosicao = z
+  .string()
+  .trim()
+  .min(1, "Informe o nome da posição.")
+  .max(50, "Use no máximo 50 caracteres.");
+
+export async function renomearPosicaoOp(
+  negocioId: string,
+  posicaoId: string,
+  nome: string,
+): Promise<ResultadoSalvar> {
+  const r = nomePosicao.safeParse(nome);
+  if (!r.success) return { ok: false, mensagem: r.error.issues[0].message, erros: { nome: r.error.issues[0].message } };
+  if (!id.safeParse(posicaoId).success || !(await posicaoValida(negocioId, posicaoId)))
+    return { ok: false, mensagem: "Posição não encontrada. Recarregue a página." };
+  try {
+    await db
+      .update(posicoesEstoque)
+      .set({ nome: r.data })
+      .where(and(eq(posicoesEstoque.id, posicaoId), eq(posicoesEstoque.negocioId, negocioId)));
+  } catch (erro) {
+    if (duplicado(erro))
+      return { ok: false, mensagem: "Já existe uma posição com esse nome.", erros: { nome: "Use outro nome." } };
+    console.error("Erro ao renomear posição", erro);
+    return FALHA;
+  }
+  return { ok: true };
+}
+
+/** Exclui a posição: lotes e itens que estavam nela ficam sem posição (set null). */
+export async function excluirPosicaoOp(negocioId: string, posicaoId: string): Promise<ResultadoSalvar> {
+  if (!id.safeParse(posicaoId).success) return { ok: false, mensagem: "Posição não encontrada." };
+  try {
+    await db
+      .delete(posicoesEstoque)
+      .where(and(eq(posicoesEstoque.id, posicaoId), eq(posicoesEstoque.negocioId, negocioId)));
+  } catch (erro) {
+    console.error("Erro ao excluir posição", erro);
+    return { ok: false, mensagem: "Não foi possível excluir. Tente novamente." };
+  }
+  return { ok: true };
+}
+
 // ------------------------------------------------------------ Cadastro no estoque
 
 export const esquemaCadastro = z

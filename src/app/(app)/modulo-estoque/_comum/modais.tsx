@@ -853,12 +853,15 @@ export function ModalBaixa({
 
 export function ModalTransferir({
   item,
+  origemInicial,
   posicoes,
   onPosicaoCriada,
   onFechar,
   onConcluido,
 }: {
   item: ItemComEstoque;
+  /** Origem já escolhida (null = "Sem posição"); sem ela, a primeira com saldo. */
+  origemInicial?: string | null;
   posicoes: Posicao[];
   onPosicaoCriada: (p: Posicao) => void;
   onFechar: () => void;
@@ -876,7 +879,11 @@ export function ModalTransferir({
     nome: k ? (nomePos.get(k) ?? "Posição") : "Sem posição",
     quantidade: q,
   }));
-  const [origem, setOrigem] = useState<string | null>(saldos[0]?.id ?? null);
+  const [origem, setOrigem] = useState<string | null>(
+    origemInicial !== undefined && saldos.some((x) => x.id === origemInicial)
+      ? origemInicial
+      : (saldos[0]?.id ?? null),
+  );
   // Saindo de "sem posição", o destino tem de ser uma posição.
   const destinoInicial = (o: string | null) =>
     o === null ? (posicoes[0]?.id ?? null) : null;
