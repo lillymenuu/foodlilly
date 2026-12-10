@@ -82,6 +82,10 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
   - insumo = quantidade × custo real da unidade (com perda); receita/produto vinculado = gramas ÷ peso total × custo total, ou, com **Unidade** no modal do item (`ficha_itens.em_unidades`), unidades ÷ rendimento × custo total (1 un. ≈ peso total ÷ rendimento; `fracaoDaRef` em `calculo.ts`, mesma regra na nutrição)
   - CMV = só ingredientes, sem embalagens (inclusive os das fichas vinculadas)
   - produto (só produtos têm margem e preço; a ficha de receita mostra só custos, como na referência): fabricação = custo/porção × (1 + % de custo fixo do Custeio) (acréscimo, não divisão: conferido com 5,40 × 1,432 = 7,73); preço = fabricação ÷ (1 − margem − imposto − taxa do crédito); revenda = fabricação ÷ (1 − margem revenda − imposto); marketplace = preço ÷ (1 − taxa do app)
+- **Embalagem no preço** (produto; card Embalagens da ficha; colunas `embalagem_no_preco`, `embalagem_cobranca`, `margem_embalagem`; vale só a embalagem da própria ficha):
+  - desligado: a embalagem sai do custo, não entra no preço (venda no balcão);
+  - "Com a margem do produto" (padrão): entra no custo como os outros itens;
+  - "Repassar ao cliente": sai do custo do produto e volta somada ao preço como embalagem ÷ (1 − imposto − taxa do crédito − margem da embalagem), sem custo fixo. Fabricação = produto com custo fixo + embalagem; lucro = lucro do produto + margem da embalagem.
 - Lista (`lista-fichas.tsx`): Grade | Lista (lembrada no navegador). Card de produto mostra o preço no 1º app de entrega com "+N" (demais no `title`), Custo/Venda/Margem e faixa da margem (`classificarMargem`).
 - Classificação da margem (`classificarMargem` em `calculo.ts`): abaixo de 35% Ruim (card da margem em vermelho), 35–40% Regular, a partir de 40% Boa, 60% Ótima e 90% Excelente (Ótima e Excelente com brilho animado na barra, utilitário `animate-brilho` em `globals.css`, parado com `prefers-reduced-motion`).
 - Vínculos circulares são bloqueados (`dependentesDe`) no editor e no servidor.

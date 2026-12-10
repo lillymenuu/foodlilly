@@ -13,6 +13,11 @@
  *   preço = fabricação ÷ (1 − margem − imposto − taxa do cartão)
  *   revenda = fabricação ÷ (1 − margem de revenda − imposto)
  *   marketplace = preço ÷ (1 − taxa do app)
+ *   Embalagem (só a da própria ficha):
+ *   - fora do preço: sai do custo (venda no balcão sem cobrar a embalagem);
+ *   - com a margem do produto (padrão): entra no custo como os demais itens;
+ *   - repassada: sai do custo do produto e volta somada ao preço como
+ *     embalagem ÷ (1 − imposto − taxa do cartão − margem da embalagem).
  */
 
 export type TipoFicha = "massa" | "recheio" | "produto";
@@ -23,6 +28,8 @@ export type TipoItem =
   | "produto"
   | "mao_obra"
   | "equipamento";
+
+export type CobrancaEmbalagem = "margem" | "repassar";
 
 export type ItemFicha = {
   tipo: TipoItem;
@@ -42,6 +49,10 @@ export type FichaBase = {
   tempoPreparoMin: number | null;
   margem: number | null;
   margemRevenda: number | null;
+  embalagemNoPreco: boolean;
+  embalagemCobranca: CobrancaEmbalagem;
+  /** Margem sobre a embalagem repassada (%). */
+  margemEmbalagem: number;
   favorito: boolean;
   modoPreparo: string[];
   itens: ItemFicha[];
@@ -129,6 +140,12 @@ export type Preco = {
   marketplace: { nome: string; preco: number }[];
   precoKg: number | null;
   cmvPct: number;
+  /** Custo da embalagem por unidade (só a da própria ficha). */
+  embalagem: number;
+  /** Como a embalagem entra no preço. */
+  embalagemModo: "fora" | "margem" | "repassar";
+  /** Parte do preço que é a embalagem repassada (0 nos outros modos). */
+  precoEmbalagem: number;
   /** false quando margem + impostos + taxas >= 100%. */
   valido: boolean;
 };
@@ -163,7 +180,8 @@ export function calcularFicha(
   ficha: Pick<
     FichaBase,
     "tipo" | "rendimento" | "pesoTotalG" | "margem" | "margemRevenda" | "itens"
-  >,
+  > &
+    Partial<ConfigEmbalagem>,
   ctx: Contexto,
   refs: (id: string) => ResumoRef | undefined,
 ): Resultado {
@@ -244,6 +262,7 @@ export function calcularFicha(
         ? calcularPreco(
             ficha,
             custoPorcao,
+            custos.embalagem / rendimento,
             cmvPorcao,
             pesoPorcaoG,
             ctx.parametros,
@@ -252,26 +271,59 @@ export function calcularFicha(
   };
 }
 
+type ConfigEmbalagem = Pick<
+  FichaBase,
+  "embalagemNoPreco" | "embalagemCobranca" | "margemEmbalagem"
+>;
+
 function calcularPreco(
-  ficha: Pick<FichaBase, "margem" | "margemRevenda">,
+  ficha: Pick<FichaBase, "margem" | "margemRevenda"> & Partial<ConfigEmbalagem>,
   custoPorcao: number,
+  embalagem: number,
   cmvPorcao: number,
   pesoPorcaoG: number | null,
   p: Parametros,
 ): Preco {
   const margem = (ficha.margem ?? 0) / 100;
   const margemRevenda = (ficha.margemRevenda ?? p.margemRevendaPadrao) / 100;
+  const modo =
+    ficha.embalagemNoPreco === false
+      ? "fora"
+      : ficha.embalagemCobranca === "repassar"
+        ? "repassar"
+        : "margem";
+  // Fora do preço ou repassada: a embalagem sai do custo do produto.
+  const base = modo === "margem" ? custoPorcao : custoPorcao - embalagem;
   // Custo fixo entra como acréscimo sobre o custo (5,40 × 1,432 = 7,73 na referência).
-  const fabricacao = custoPorcao * (1 + p.aliquotaFixa);
+  const fabricacaoProduto = base * (1 + p.aliquotaFixa);
   const divisor = 1 - margem - p.imposto - p.taxaCredito;
-  const valido = divisor > 0.0001;
-  const preco = valido ? fabricacao / divisor : 0;
   const divisorRevenda = 1 - margemRevenda - p.imposto;
+
+  // Repassada: custo + imposto + maquineta + margem da embalagem, somado ao preço.
+  const margemEmb = modo === "repassar" ? (ficha.margemEmbalagem ?? 0) / 100 : 0;
+  const divisorEmb = 1 - margemEmb - p.imposto - p.taxaCredito;
+  const divisorEmbRevenda = 1 - margemEmb - p.imposto;
+  const valido =
+    divisor > 0.0001 && (modo !== "repassar" || divisorEmb > 0.0001);
+  const precoProduto = valido ? fabricacaoProduto / divisor : 0;
+  const precoEmbalagem =
+    valido && modo === "repassar" ? embalagem / divisorEmb : 0;
+  const preco = precoProduto + precoEmbalagem;
+  const revendaProduto =
+    divisorRevenda > 0.0001 ? fabricacaoProduto / divisorRevenda : 0;
+  const revendaEmbalagem =
+    modo === "repassar" && divisorEmbRevenda > 0.0001
+      ? embalagem / divisorEmbRevenda
+      : 0;
   return {
-    fabricacao,
+    // Custo de fabricação = o que a unidade custa de verdade (com a embalagem repassada).
+    fabricacao: fabricacaoProduto + (modo === "repassar" ? embalagem : 0),
     preco,
-    lucro: preco * margem,
-    revenda: divisorRevenda > 0.0001 ? fabricacao / divisorRevenda : 0,
+    lucro: precoProduto * margem + precoEmbalagem * margemEmb,
+    revenda: revendaProduto + revendaEmbalagem,
+    embalagem,
+    embalagemModo: modo,
+    precoEmbalagem,
     marketplace: p.apps
       .filter((a) => a.taxa > 0 && a.taxa < 1)
       .map((a) => ({ nome: a.nome, preco: preco / (1 - a.taxa) })),

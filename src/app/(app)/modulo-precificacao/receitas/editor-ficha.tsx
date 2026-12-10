@@ -44,6 +44,7 @@ import { Aviso, BotaoSalvar } from "@/components/formulario";
 import { notificar } from "@/components/notificacoes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import {
   formatarMoeda,
   formatarMoedaPrecisa,
@@ -59,6 +60,7 @@ import {
   calcularFicha,
   classificarMargem,
   gramasPorUnidadeFicha,
+  type CobrancaEmbalagem,
   type Contexto,
   type EquipamentoRef,
   type FichaBase,
@@ -159,6 +161,10 @@ type Estado = {
   tipo: TipoFicha;
   margem: string;
   margemRevenda: string;
+  /** Produtos: como a embalagem entra no preço. */
+  embalagemNoPreco: boolean;
+  embalagemCobranca: CobrancaEmbalagem;
+  margemEmbalagem: string;
   itens: ItemFicha[];
   passos: string[];
 };
@@ -173,6 +179,9 @@ function estadoInicial(tipo: TipoFicha, f: FichaBase | null): Estado {
     // Só produtos têm margem; sem valor salvo, começa com a margem padrão.
     margem: tipo === "produto" ? texto(f?.margem ?? MARGEM_PADRAO) : "",
     margemRevenda: texto(f?.margemRevenda),
+    embalagemNoPreco: f?.embalagemNoPreco ?? true,
+    embalagemCobranca: f?.embalagemCobranca ?? "margem",
+    margemEmbalagem: texto(f?.margemEmbalagem ?? 0),
     itens: f?.itens ?? [],
     passos: f?.modoPreparo ?? [],
   };
@@ -281,6 +290,9 @@ export function EditorFicha(props: PropsEditor) {
       pesoTotalG: numeroOuNull(estado.peso),
       margem: numeroOuNull(estado.margem),
       margemRevenda: numeroOuNull(estado.margemRevenda),
+      embalagemNoPreco: estado.embalagemNoPreco,
+      embalagemCobranca: estado.embalagemCobranca,
+      margemEmbalagem: numeroOuNull(estado.margemEmbalagem) ?? 0,
       itens: estado.itens,
     },
     ctx,
@@ -418,6 +430,7 @@ export function EditorFicha(props: PropsEditor) {
     const peso = numeroOuNull(estado.peso);
     const margem = numeroOuNull(estado.margem);
     const margemRevenda = numeroOuNull(estado.margemRevenda);
+    const margemEmbalagem = numeroOuNull(estado.margemEmbalagem) ?? 0;
     if (!estado.nome.trim()) e.nome = "Informe o nome.";
     if (!rendimento || rendimento <= 0) e.rendimento = "Informe o rendimento.";
     if (estado.peso.trim() && (!peso || peso <= 0))
@@ -432,6 +445,12 @@ export function EditorFicha(props: PropsEditor) {
       (margemRevenda == null || margemRevenda < 0 || margemRevenda > 95)
     )
       e.margemRevenda = "Use de 0 a 95%.";
+    if (
+      tipo === "produto" &&
+      estado.embalagemCobranca === "repassar" &&
+      (margemEmbalagem < 0 || margemEmbalagem > 95)
+    )
+      e.margemEmbalagem = "Use de 0 a 95%.";
     if (Object.keys(e).length) {
       setErros(e);
       setErroGeral("Confira os campos destacados.");
@@ -447,6 +466,10 @@ export function EditorFicha(props: PropsEditor) {
       tempoPreparoMin: Math.round(tempoPreparo),
       margem: tipo === "produto" ? margem : null,
       margemRevenda: tipo === "produto" ? margemRevenda : null,
+      embalagemNoPreco: estado.embalagemNoPreco,
+      embalagemCobranca: estado.embalagemCobranca,
+      margemEmbalagem:
+        estado.embalagemCobranca === "repassar" ? margemEmbalagem : 0,
       modoPreparo: estado.passos,
       itens: estado.itens,
     };
@@ -523,6 +546,7 @@ export function EditorFicha(props: PropsEditor) {
     estado.itens.length === 0 && "composição",
   ].filter(Boolean) as string[];
   const nivelMargem = classificarMargem(margemNum);
+  const embalagemFora = tipo === "produto" && !estado.embalagemNoPreco;
   // Selo só nos produtos (classificação da margem).
   const selo =
     tipo === "produto"
@@ -770,6 +794,13 @@ export function EditorFicha(props: PropsEditor) {
               <Numero
                 rotulo="Preço venda"
                 valor={p?.valido ? formatarMoeda(p.preco) : "—"}
+                dica={
+                  p?.valido && p.precoEmbalagem > 0
+                    ? `Inclui ${formatarMoeda(p.precoEmbalagem)} de embalagem`
+                    : p?.embalagemModo === "fora" && p.embalagem > 0
+                      ? "Sem a embalagem"
+                      : undefined
+                }
                 destaque="sucesso"
               />
               <Numero
@@ -1051,12 +1082,41 @@ export function EditorFicha(props: PropsEditor) {
                     <p className="text-[10px] text-muted-foreground uppercase">
                       Custo
                     </p>
-                    <p className="font-semibold tabular-nums">
+                    <p
+                      className={cn(
+                        "font-semibold tabular-nums",
+                        secao === "embalagem" &&
+                          embalagemFora &&
+                          "text-muted-foreground line-through",
+                      )}
+                    >
                       {formatarMoeda(resultado.custos[secao])}
                     </p>
+                    {secao === "embalagem" && embalagemFora && (
+                      <p className="text-[11px] font-medium text-amber-700">
+                        não incluído no preço
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-1 flex-col gap-2 p-3">
+                  {secao === "embalagem" && tipo === "produto" && (
+                    <CobrancaEmbalagemPainel
+                      leitura={leitura}
+                      noPreco={estado.embalagemNoPreco}
+                      cobranca={estado.embalagemCobranca}
+                      margem={estado.margemEmbalagem}
+                      erro={erros.margemEmbalagem}
+                      precoEmbalagem={
+                        p?.valido && p.precoEmbalagem > 0
+                          ? p.precoEmbalagem
+                          : null
+                      }
+                      onNoPreco={(v) => set("embalagemNoPreco", v)}
+                      onCobranca={(v) => set("embalagemCobranca", v)}
+                      onMargem={(v) => set("margemEmbalagem", v)}
+                    />
+                  )}
                   {itens.length ? (
                     <ul className="flex flex-col gap-1.5">
                       {itens.map(({ item, indice }) => (
@@ -1545,5 +1605,114 @@ function Selo({ rotulo, classe }: { rotulo: string; classe: string }) {
     >
       {rotulo}
     </span>
+  );
+}
+
+/** Embalagem do produto: dentro ou fora do preço e, dentro, com a margem do produto ou repassada. */
+function CobrancaEmbalagemPainel({
+  leitura,
+  noPreco,
+  cobranca,
+  margem,
+  erro,
+  precoEmbalagem,
+  onNoPreco,
+  onCobranca,
+  onMargem,
+}: {
+  leitura: boolean;
+  noPreco: boolean;
+  cobranca: CobrancaEmbalagem;
+  margem: string;
+  erro?: string;
+  precoEmbalagem: number | null;
+  onNoPreco: (v: boolean) => void;
+  onCobranca: (v: CobrancaEmbalagem) => void;
+  onMargem: (v: string) => void;
+}) {
+  const idSwitch = useId();
+  const idMargem = useId();
+  const opcoes: { valor: CobrancaEmbalagem; rotulo: string }[] = [
+    { valor: "margem", rotulo: "Com a margem do produto" },
+    { valor: "repassar", rotulo: "Repassar ao cliente" },
+  ];
+  return (
+    <div className="mb-1 flex flex-col gap-3 rounded-xl border p-3">
+      <div className="flex items-start justify-between gap-3">
+        <label htmlFor={idSwitch} className="min-w-0">
+          <span className="block text-sm font-semibold">
+            Incluir custo de embalagem no preço
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            Desligue para vender no balcão sem cobrar a embalagem do cliente.
+          </span>
+        </label>
+        <Switch
+          id={idSwitch}
+          checked={noPreco}
+          onCheckedChange={onNoPreco}
+          disabled={leitura}
+          className="mt-0.5 data-disabled:opacity-60"
+        />
+      </div>
+      {noPreco && (
+        <div className="flex flex-col gap-2 border-t pt-3">
+          <p className="text-sm font-semibold">Como cobrar a embalagem</p>
+          <div
+            role="radiogroup"
+            aria-label="Como cobrar a embalagem"
+            className="grid grid-cols-2 gap-2"
+          >
+            {opcoes.map((o) => (
+              <button
+                key={o.valor}
+                type="button"
+                role="radio"
+                aria-checked={cobranca === o.valor}
+                disabled={leitura}
+                onClick={() => onCobranca(o.valor)}
+                className={cn(
+                  "rounded-lg border px-2 py-2.5 text-center text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default",
+                  cobranca === o.valor
+                    ? "border-highlight bg-highlight-soft text-highlight-foreground"
+                    : "bg-card text-muted-foreground enabled:hover:text-foreground",
+                )}
+              >
+                {o.rotulo}
+              </button>
+            ))}
+          </div>
+          {cobranca === "repassar" ? (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={idMargem} className="text-xs font-medium">
+                Margem da embalagem (%)
+              </label>
+              <Input
+                id={idMargem}
+                inputMode="decimal"
+                value={margem}
+                onChange={(e) => onMargem(e.target.value)}
+                readOnly={leitura}
+                aria-invalid={Boolean(erro)}
+                placeholder="0"
+              />
+              {erro && <p className="text-xs text-destructive">{erro}</p>}
+              <p className="text-[11px] leading-snug text-muted-foreground">
+                0% repassa só o custo + impostos (sem lucro na embalagem). O
+                valor é recomposto por imposto + maquineta + esta margem e
+                somado ao preço
+                {precoEmbalagem != null
+                  ? `: ${formatarMoeda(precoEmbalagem)} por unidade.`
+                  : "."}
+              </p>
+            </div>
+          ) : (
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              A embalagem entra no custo do produto e recebe a mesma margem.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

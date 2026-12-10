@@ -91,6 +91,9 @@ export type DadosFicha = {
   tempoPreparoMin: number | null;
   margem: number | null;
   margemRevenda: number | null;
+  embalagemNoPreco: boolean;
+  embalagemCobranca: "margem" | "repassar";
+  margemEmbalagem: number;
   modoPreparo: string[];
   itens: {
     tipo: TipoItem;

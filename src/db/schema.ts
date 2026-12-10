@@ -436,6 +436,22 @@ export const fichas = pgTable(
       scale: 2,
       mode: "number",
     }),
+    /** Produtos: false = embalagem fora do preço (venda no balcão sem cobrar a embalagem). */
+    embalagemNoPreco: boolean("embalagem_no_preco").notNull().default(true),
+    /** Produtos: "margem" = embalagem no custo com a margem do produto; "repassar" = repassada à parte. */
+    embalagemCobranca: text("embalagem_cobranca", {
+      enum: ["margem", "repassar"],
+    })
+      .notNull()
+      .default("margem"),
+    /** Produtos: margem sobre a embalagem repassada (%); 0 = só custo + impostos. */
+    margemEmbalagem: numeric("margem_embalagem", {
+      precision: 5,
+      scale: 2,
+      mode: "number",
+    })
+      .notNull()
+      .default(0),
     favorito: boolean().notNull().default(false),
     /** Passos do modo de preparo, em ordem. */
     modoPreparo: jsonb("modo_preparo").$type<string[]>().notNull().default([]),

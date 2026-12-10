@@ -68,6 +68,9 @@ const esquemaFicha = z.object({
     .nullable(),
   margem: porcentagem.nullable(),
   margemRevenda: porcentagem.nullable(),
+  embalagemNoPreco: z.boolean(),
+  embalagemCobranca: z.enum(["margem", "repassar"]),
+  margemEmbalagem: porcentagem,
   modoPreparo: z
     .array(
       z
@@ -239,6 +242,11 @@ export async function salvarFicha(
       tempoPreparoMin: d.tempoPreparoMin,
       margem: d.tipo === "produto" ? d.margem : null,
       margemRevenda: d.tipo === "produto" ? d.margemRevenda : null,
+      // Embalagem só existe em produtos; receitas ficam no padrão.
+      embalagemNoPreco: d.tipo === "produto" ? d.embalagemNoPreco : true,
+      embalagemCobranca:
+        d.tipo === "produto" ? d.embalagemCobranca : ("margem" as const),
+      margemEmbalagem: d.tipo === "produto" ? d.margemEmbalagem : 0,
       modoPreparo: d.modoPreparo,
       atualizadoEm: new Date(),
     };
