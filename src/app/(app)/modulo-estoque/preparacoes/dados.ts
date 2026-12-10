@@ -37,7 +37,7 @@ export async function carregarEstoquePreparacoes(negocioId: string): Promise<{
             gramasPorUnidade: gramasPorUnidadeFicha(f),
             custoUnitario: resultados.get(f.id)?.custoPorcao ?? 0,
             insumosNaFicha: f.itens.filter(
-              (i) => i.tipo === "ingrediente" || i.tipo === "embalagem",
+              (i) => i.tipo === "ingrediente" || i.tipo === "embalagem" || i.tipo === "receita",
             ).length,
             cadastro: cadastros.get(f.id) ?? null,
           },

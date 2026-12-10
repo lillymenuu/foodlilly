@@ -230,8 +230,8 @@ export function ModalProducao({
       <p className="flex gap-2 rounded-xl bg-primary-soft p-3 text-xs text-foreground">
         <Info className="mt-px size-4 shrink-0 text-primary" />
         {p.insumosNaFicha
-          ? `Os ingredientes e embalagens da receita que estão no Estoque de insumos saem automaticamente (do lote mais antigo), na proporção produzida.`
-          : "Esta receita não tem ingredientes nem embalagens: nada sai do Estoque de insumos."}
+          ? "Saem automaticamente, na proporção produzida e do lote mais antigo: os ingredientes e embalagens que estão no Estoque de insumos e as massas e recheios usados na receita, do Estoque de preparações."
+          : "Esta receita não tem ingredientes, embalagens nem receitas vinculadas: nada sai do estoque."}
       </p>
     </ModalBase>
   );
@@ -268,31 +268,17 @@ export function ModalProduzido({
               <Info className="mt-px size-4 shrink-0" />
               {resumo.foraDoEstoque.length
                 ? "Nenhum insumo desta receita está no Estoque de insumos, então nada foi baixado."
-                : "Esta receita não tem ingredientes nem embalagens, então nada foi baixado."}
+                : "Esta receita não tem ingredientes, embalagens nem receitas vinculadas, então nada foi baixado."}
             </p>
           ) : (
-            <section className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold">Saiu do Estoque de insumos</h3>
-              <ul className="flex flex-col divide-y rounded-xl border text-sm">
-                {resumo.baixados.map((b) => (
-                  <li key={b.nome} className="flex items-center justify-between gap-3 px-3 py-2">
-                    <span className="min-w-0 truncate">{b.nome}</span>
-                    <span className="shrink-0 text-right tabular-nums">
-                      −{formatarQtd(b.quantidade)} {unidadeCurta(b.unidade)}
-                      {b.faltou > 0 && (
-                        <span className="block text-xs font-semibold text-destructive">
-                          faltaram {formatarQtd(b.faltou)} {unidadeCurta(b.unidade)}
-                        </span>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+            <>
+              <ListaBaixados titulo="Saiu do Estoque de preparações" itens={resumo.baixados.filter((b) => b.origem === "preparacao")} />
+              <ListaBaixados titulo="Saiu do Estoque de insumos" itens={resumo.baixados.filter((b) => b.origem === "insumo")} />
               {faltas.length > 0 && (
                 <p className="flex gap-2 rounded-xl bg-destructive/10 p-3 text-xs text-destructive">
                   <TriangleAlert className="mt-px size-4 shrink-0" />
                   O saldo não cobria toda a receita: saiu só o que havia. Confira o estoque desses
-                  insumos.
+                  itens.
                 </p>
               )}
               {resumo.foraDoEstoque.length > 0 && (
@@ -300,7 +286,13 @@ export function ModalProduzido({
                   Fora do Estoque de insumos (nada baixado): {resumo.foraDoEstoque.join(", ")}.
                 </p>
               )}
-            </section>
+            </>
+          )}
+          {resumo.semPeso.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Sem peso total, não deu para calcular quanto usar de: {resumo.semPeso.join(", ")}.
+              Informe o peso total nessas receitas (ou use-as em unidades na ficha).
+            </p>
           )}
 
           <p className="flex items-center justify-center gap-1.5 text-sm font-semibold text-success">
@@ -315,6 +307,30 @@ export function ModalProduzido({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ListaBaixados({ titulo, itens }: { titulo: string; itens: ResumoProducao["baixados"] }) {
+  if (!itens.length) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold">{titulo}</h3>
+      <ul className="flex flex-col divide-y rounded-xl border text-sm">
+        {itens.map((b) => (
+          <li key={b.nome} className="flex items-center justify-between gap-3 px-3 py-2">
+            <span className="min-w-0 truncate">{b.nome}</span>
+            <span className="shrink-0 text-right tabular-nums">
+              −{formatarQtd(b.quantidade)} {unidadeCurta(b.unidade)}
+              {b.faltou > 0 && (
+                <span className="block text-xs font-semibold text-destructive">
+                  faltaram {formatarQtd(b.faltou)} {unidadeCurta(b.unidade)}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

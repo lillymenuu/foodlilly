@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
 import { db } from "@/db";
@@ -552,6 +553,8 @@ export const esquemaProducao = z.object({
 });
 
 export type InsumoBaixado = {
+  /** Estoque de onde saiu: insumos ou preparações (receita vinculada). */
+  origem: "insumo" | "preparacao";
   nome: string;
   unidade: Unidade;
   /** Quanto saiu do estoque. */
@@ -566,6 +569,8 @@ export type ResumoProducao = {
   baixados: InsumoBaixado[];
   /** Insumos da ficha que não estão no Estoque de insumos (nada baixado). */
   foraDoEstoque: string[];
+  /** Receitas vinculadas em gramas sem peso total (não dá para converter em unidades). */
+  semPeso: string[];
 };
 
 /** Código automático do lote: P + AAMMDD-HHMM (horário de Brasília). */
@@ -589,8 +594,9 @@ export function codigoLoteAutomatico(agora = new Date()) {
 /**
  * Registra a produção de uma massa/recheio: cria o lote da preparação (custo = custo
  * por unidade da ficha) e baixa por FIFO os ingredientes e embalagens da ficha que
- * estão no Estoque de insumos (quantidade da ficha ÷ aproveitamento × unidades ÷ rendimento),
- * até o saldo de cada um.
+ * estão no Estoque de insumos (quantidade da ficha ÷ aproveitamento × unidades ÷ rendimento)
+ * e as receitas vinculadas (massa/recheio) do Estoque de preparações, em unidades
+ * (em gramas: gramas ÷ peso total × rendimento), até o saldo de cada um.
  */
 export async function producaoOp(
   negocioId: string,
@@ -604,7 +610,8 @@ export async function producaoOp(
   if (!(await posicaoValida(negocioId, d.posicaoId)))
     return { ok: false, mensagem: "Posição não encontrada.", erros: { posicaoId: "Escolha outra posição." } };
 
-  const [{ resultados }, usados, pessoas] = await Promise.all([
+  const ref = alias(fichas, "ref");
+  const [{ resultados }, usados, vinculadas, pessoas] = await Promise.all([
     carregarTudo(negocioId),
     db
       .select({
@@ -627,26 +634,68 @@ export async function producaoOp(
         ),
       )
       .orderBy(asc(fichaItens.ordem)),
+    db
+      .select({
+        fichaId: ref.id,
+        quantidade: fichaItens.quantidade,
+        emUnidades: fichaItens.emUnidades,
+        nome: ref.nome,
+        rendimento: ref.rendimento,
+        pesoTotalG: ref.pesoTotalG,
+        itemId: estoqueItens.id,
+      })
+      .from(fichaItens)
+      .innerJoin(ref, eq(ref.id, fichaItens.fichaRefId))
+      .leftJoin(estoqueItens, eq(estoqueItens.fichaId, ref.id))
+      .where(
+        and(
+          eq(fichaItens.fichaId, ficha.id),
+          eq(fichaItens.tipo, "receita"),
+          eq(ref.negocioId, negocioId),
+          inArray(ref.tipo, ["massa", "recheio"]),
+        ),
+      )
+      .orderBy(asc(fichaItens.ordem)),
     responsaveisValidos(negocioId, d.responsaveis),
   ]);
   const custo = resultados.get(ficha.id)?.custoPorcao ?? 0;
   const fator = d.quantidade / (ficha.rendimento > 0 ? ficha.rendimento : 1);
 
-  // Quanto de cada insumo (mesmo insumo em duas linhas soma).
-  const porInsumo = new Map<string, { nome: string; unidade: Unidade; itemId: string | null; total: number }>();
+  // Quanto de cada insumo e de cada receita vinculada (o mesmo em duas linhas soma).
+  type Componente = {
+    origem: "insumo" | "preparacao";
+    nome: string;
+    unidade: Unidade;
+    itemId: string | null;
+    total: number;
+  };
+  const componentes = new Map<string, Componente>();
+  const somar = (chave: string, c: Omit<Componente, "total">, qtd: number) =>
+    componentes.set(chave, { ...c, total: (componentes.get(chave)?.total ?? 0) + qtd });
   for (const u of usados) {
     if (!u.insumoId) continue;
     const aproveitavel = volumeAproveitavel(u.volume, u.perda);
     const bruto = aproveitavel > 0 ? (u.quantidade * u.volume) / aproveitavel : u.quantidade;
-    const atual = porInsumo.get(u.insumoId);
-    porInsumo.set(u.insumoId, {
-      nome: u.nome,
-      unidade: u.unidade,
-      itemId: u.itemId,
-      total: (atual?.total ?? 0) + bruto * fator,
-    });
+    somar(`i:${u.insumoId}`, { origem: "insumo", nome: u.nome, unidade: u.unidade, itemId: u.itemId }, bruto * fator);
   }
-  const noEstoque = [...porInsumo.values()].filter((i) => i.itemId);
+  const semPeso: string[] = [];
+  for (const v of vinculadas) {
+    // Unidades da receita vinculada para 1 produção completa desta ficha.
+    const unidades = v.emUnidades
+      ? v.quantidade
+      : v.pesoTotalG && v.pesoTotalG > 0
+        ? (v.quantidade / v.pesoTotalG) * v.rendimento
+        : null;
+    if (unidades == null) {
+      if (!semPeso.includes(v.nome)) semPeso.push(v.nome);
+      continue;
+    }
+    somar(`f:${v.fichaId}`, { origem: "preparacao", nome: v.nome, unidade: "unidade", itemId: v.itemId }, unidades * fator);
+  }
+  const lista = [...componentes.values()];
+  // Receita vinculada sem estoque aparece como "faltou" (é produzida aqui mesmo).
+  const semItem = lista.filter((c) => !c.itemId && c.origem === "preparacao");
+  const noEstoque = lista.filter((c) => c.itemId);
   const lotesPorItem = await Promise.all(noEstoque.map((i) => lotesComSaldo(i.itemId!)));
 
   const codigo = d.lote || codigoLoteAutomatico();
@@ -660,6 +709,7 @@ export async function producaoOp(
     const partes = consumir(lotes, Math.min(total, disponivel));
     const saiu = arred3(partes.reduce((s, p) => s + p.usar, 0));
     baixados.push({
+      origem: ins.origem,
       nome: ins.nome,
       unidade: ins.unidade,
       quantidade: saiu,
@@ -684,6 +734,9 @@ export async function producaoOp(
       }),
     ]);
   });
+
+  for (const c of semItem)
+    baixados.push({ origem: c.origem, nome: c.nome, unidade: c.unidade, quantidade: 0, faltou: arred3(c.total) });
 
   try {
     // O item da preparação é criado na primeira produção; depois só ganha lotes.
@@ -733,7 +786,8 @@ export async function producaoOp(
       quantidade: arred3(d.quantidade),
       lote: codigo,
       baixados,
-      foraDoEstoque: [...porInsumo.values()].filter((i) => !i.itemId).map((i) => i.nome),
+      foraDoEstoque: lista.filter((c) => !c.itemId && c.origem === "insumo").map((c) => c.nome),
+      semPeso,
     },
   };
 }

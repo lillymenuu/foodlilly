@@ -142,7 +142,7 @@ export type PreparacaoEstoque = {
   gramasPorUnidade: number | null;
   /** Custo atual de 1 unidade (custo por porção da ficha). */
   custoUnitario: number;
-  /** Ingredientes e embalagens da ficha (baixados do Estoque de insumos ao produzir). */
+  /** Ingredientes, embalagens e receitas vinculadas da ficha (baixados ao produzir). */
   insumosNaFicha: number;
   cadastro: CadastroEstoque | null;
 };
