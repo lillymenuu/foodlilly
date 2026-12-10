@@ -521,7 +521,7 @@ export function ModalExcluirInsumo({
     <ModalExcluir
       item="insumo"
       nome={insumo.nome}
-      consequencia="Esta ação é irreversível e o insumo será removido permanentemente."
+      consequencia="Esta ação é irreversível e o insumo será removido permanentemente, junto com o saldo e o histórico dele no Estoque."
       detalhes={[
         { rotulo: "Categoria", valor: categoria ?? "—" },
         {

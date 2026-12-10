@@ -120,6 +120,13 @@
       "when": 1796921036313,
       "tag": "0016_nebulous_stellaris",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796938450485,
+      "tag": "0017_clear_pestilence",
+      "breakpoints": true
     }
   ]
 }

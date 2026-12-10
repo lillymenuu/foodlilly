@@ -12,6 +12,8 @@ const cores = {
   editar: "bg-gradient-to-r from-primary-strong to-primary text-primary-foreground",
   /** Excluir: vermelho com texto branco. */
   excluir: "bg-gradient-to-r from-[#a82c24] to-destructive text-white",
+  /** Entrada (estoque): verde com texto branco. */
+  entrada: "bg-gradient-to-r from-[#05603a] to-success text-white",
 };
 
 /** Cabeçalho colorido dos modais de cadastro (usar com DialogContent showCloseButton={false}). */

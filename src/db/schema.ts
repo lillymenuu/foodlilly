@@ -781,3 +781,159 @@ export const simulacoes = pgTable(
   },
   (t) => [index("simulacoes_negocio_idx").on(t.negocioId)],
 );
+
+// ------------------------------------------------------------------ Estoque
+
+/** Locais de armazenamento (prateleira, freezer, geladeira...). */
+export const posicoesEstoque = pgTable(
+  "posicoes_estoque",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    nome: text().notNull(),
+    criadoEm: timestamp("criado_em", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("posicoes_estoque_nome_unico").on(
+      t.negocioId,
+      sql`lower(${t.nome})`,
+    ),
+  ],
+);
+
+export const MODOS_MINIMO = ["manual", "automatico"] as const;
+
+/** Insumo com cadastro no estoque (um por insumo). Saldo = soma dos lotes. */
+export const estoqueItens = pgTable(
+  "estoque_itens",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    insumoId: uuid("insumo_id")
+      .notNull()
+      .references(() => insumos.id, { onDelete: "cascade" }),
+    /** Posição padrão das entradas. */
+    posicaoId: uuid("posicao_id").references(() => posicoesEstoque.id, {
+      onDelete: "set null",
+    }),
+    /** Manual: valores abaixo; automático: calculado pelo consumo dos últimos 30 dias. */
+    minimoModo: text("minimo_modo", { enum: MODOS_MINIMO })
+      .notNull()
+      .default("manual"),
+    /** Nível crítico, na unidade do insumo. */
+    estoqueMinimo: numeric("estoque_minimo", {
+      precision: 14,
+      scale: 3,
+      mode: "number",
+    }),
+    /** Quando repor, na unidade do insumo. */
+    pontoPedido: numeric("ponto_pedido", {
+      precision: 14,
+      scale: 3,
+      mode: "number",
+    }),
+    criadoEm: timestamp("criado_em", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("estoque_itens_insumo_unico").on(t.insumoId),
+    index("estoque_itens_negocio_idx").on(t.negocioId),
+  ],
+);
+
+/** Lote em estoque: cada entrada cria um; baixas e transferências mexem no saldo. */
+export const estoqueLotes = pgTable(
+  "estoque_lotes",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => estoqueItens.id, { onDelete: "cascade" }),
+    posicaoId: uuid("posicao_id").references(() => posicoesEstoque.id, {
+      onDelete: "set null",
+    }),
+    /** Código do lote (opcional). */
+    lote: text(),
+    validade: date({ mode: "string" }),
+    /** Saldo atual do lote, na unidade do insumo. */
+    quantidade: numeric({ precision: 14, scale: 3, mode: "number" }).notNull(),
+    /** Custo por unidade do insumo (g, ml, un.), até 6 casas. */
+    custoUnitario: numeric("custo_unitario", {
+      precision: 16,
+      scale: 6,
+      mode: "number",
+    }).notNull(),
+    /** Data da entrada (ordem do FIFO). */
+    entradaEm: date("entrada_em", { mode: "string" }).notNull(),
+    criadoEm: timestamp("criado_em", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("estoque_lotes_item_idx").on(t.itemId)],
+);
+
+export const TIPOS_MOVIMENTO = [
+  "compra",
+  "ajuste_entrada",
+  "uso",
+  "perda",
+  "vencimento",
+  "ajuste_saida",
+  "transferencia",
+] as const;
+
+/** Histórico de entradas, baixas e transferências. */
+export const estoqueMovimentos = pgTable(
+  "estoque_movimentos",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => estoqueItens.id, { onDelete: "cascade" }),
+    loteId: uuid("lote_id").references(() => estoqueLotes.id, {
+      onDelete: "set null",
+    }),
+    tipo: text({ enum: TIPOS_MOVIMENTO }).notNull(),
+    /** Sempre positiva; o tipo diz se entrou ou saiu. */
+    quantidade: numeric({ precision: 14, scale: 3, mode: "number" }).notNull(),
+    custoUnitario: numeric("custo_unitario", {
+      precision: 16,
+      scale: 6,
+      mode: "number",
+    }).notNull(),
+    data: date({ mode: "string" }).notNull(),
+    posicaoOrigemId: uuid("posicao_origem_id").references(
+      () => posicoesEstoque.id,
+      { onDelete: "set null" },
+    ),
+    posicaoDestinoId: uuid("posicao_destino_id").references(
+      () => posicoesEstoque.id,
+      { onDelete: "set null" },
+    ),
+    /** Funcionários responsáveis (ids). */
+    responsaveis: jsonb().$type<string[]>().notNull().default([]),
+    criadoEm: timestamp("criado_em", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("estoque_movimentos_item_idx").on(t.itemId),
+    index("estoque_movimentos_negocio_data_idx").on(t.negocioId, t.data),
+  ],
+);
