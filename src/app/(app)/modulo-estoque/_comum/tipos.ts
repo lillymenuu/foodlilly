@@ -4,7 +4,8 @@
  * - Saldo = soma dos lotes; valor = Σ quantidade × custo do lote; custo médio = valor ÷ saldo.
  * - Situação: sem saldo ou até o mínimo = Crítico; até o ponto de pedido = Atenção; acima = Adequado.
  * - Nível (%) = saldo ÷ ponto de pedido (ou ÷ mínimo, se não houver ponto de pedido).
- * - Mínimo automático: consumo (uso, perda, vencimento) dos últimos 30 dias ÷ 30 = média por dia;
+ * - Mínimo automático: consumo (uso, perda, vencimento e, nos insumos, o usado nas produções)
+ *   dos últimos 30 dias ÷ 30 = média por dia;
  *   mínimo = 7 dias de consumo, ponto de pedido = 14 dias.
  */
 import type { MODOS_MINIMO, TIPOS_MOVIMENTO, UNIDADES } from "@/db/schema";
@@ -58,7 +59,14 @@ export type ItemEstoque = {
   cadastro: CadastroEstoque | null;
 };
 
-export type Situacao = "critico" | "atencao" | "adequado";
+export type Situacao =
+  | "critico"
+  | "atencao"
+  | "adequado"
+  /** Preparações: zerada (normal, é só produzir). */
+  | "sem_estoque"
+  /** Preparações: com saldo, mas sem mínimo definido. */
+  | "sem_minimo";
 
 export const SITUACOES: Record<
   Situacao,
@@ -85,6 +93,20 @@ export const SITUACOES: Record<
     texto: "text-success",
     borda: "border-l-success",
   },
+  sem_estoque: {
+    rotulo: "Sem estoque",
+    selo: "bg-muted text-muted-foreground",
+    barra: "bg-muted-foreground",
+    texto: "text-muted-foreground",
+    borda: "border-l-border",
+  },
+  sem_minimo: {
+    rotulo: "Mínimo não definido",
+    selo: "bg-primary-soft text-primary",
+    barra: "bg-primary",
+    texto: "text-primary",
+    borda: "border-l-primary",
+  },
 };
 
 export function situacaoDe(c: CadastroEstoque): Situacao {
@@ -92,6 +114,46 @@ export function situacaoDe(c: CadastroEstoque): Situacao {
   if (c.minimo != null && c.quantidade <= c.minimo) return "critico";
   if (c.pontoPedido != null && c.quantidade <= c.pontoPedido) return "atencao";
   return "adequado";
+}
+
+/** Preparação: zerada = Sem estoque; sem limites = Mínimo não definido; senão como o insumo. */
+export function situacaoPreparacao(c: CadastroEstoque | null): Situacao {
+  if (!c || c.quantidade <= 0) return "sem_estoque";
+  if (c.minimo == null && c.pontoPedido == null) return "sem_minimo";
+  return situacaoDe(c);
+}
+
+/** Item com saldo, no formato que os modais de baixa, transferência e detalhes usam. */
+export type ItemComEstoque = {
+  nome: string;
+  categoria: string;
+  unidade: Unidade;
+  cadastro: CadastroEstoque;
+};
+
+/** Massa ou recheio (ficha do Precificar) no estoque. Conta em unidades (rendimento). */
+export type PreparacaoEstoque = {
+  fichaId: string;
+  nome: string;
+  categoria: string;
+  tipo: "massa" | "recheio";
+  unidade: "unidade";
+  /** Peso de 1 unidade (peso total ÷ rendimento); null sem peso total. */
+  gramasPorUnidade: number | null;
+  /** Custo atual de 1 unidade (custo por porção da ficha). */
+  custoUnitario: number;
+  /** Ingredientes e embalagens da ficha (baixados do Estoque de insumos ao produzir). */
+  insumosNaFicha: number;
+  cadastro: CadastroEstoque | null;
+};
+
+/** Unidade em que a quantidade é digitada (preparações com peso aceitam g e kg). */
+export type UnidadeDigitada = "un" | "g" | "kg";
+
+/** Quantidade digitada -> unidades da preparação. */
+export function paraUnidades(q: number, u: UnidadeDigitada, gramasPorUnidade: number | null) {
+  if (u === "un" || !gramasPorUnidade) return q;
+  return (u === "kg" ? q * 1000 : q) / gramasPorUnidade;
 }
 
 /** Saldo ÷ ponto de pedido (ou mínimo); null sem referência. */
@@ -120,6 +182,12 @@ export const ENTRADAS: { valor: TipoMovimento; rotulo: string }[] = [
   { valor: "compra", rotulo: "Compra (entra no custo médio)" },
   { valor: "ajuste_entrada", rotulo: "Ajuste de estoque (correção de contagem)" },
 ];
+export const CONSUMOS: { valor: TipoMovimento; rotulo: string }[] = [
+  { valor: "uso", rotulo: "Consumo (uso em produtos ou venda)" },
+  { valor: "perda", rotulo: "Perda ou desperdício" },
+  { valor: "vencimento", rotulo: "Vencimento" },
+  { valor: "ajuste_saida", rotulo: "Ajuste de estoque (correção de contagem)" },
+];
 export const BAIXAS: { valor: TipoMovimento; rotulo: string }[] = [
   { valor: "uso", rotulo: "Saída (uso normal)" },
   { valor: "perda", rotulo: "Perda ou desperdício" },
@@ -135,10 +203,12 @@ export const ROTULO_MOVIMENTO: Record<TipoMovimento, string> = {
   vencimento: "Vencimento",
   ajuste_saida: "Ajuste (saída)",
   transferencia: "Transferência",
+  producao: "Produção",
+  consumo_producao: "Usado na produção",
 };
 
 export const ehEntrada = (t: TipoMovimento) =>
-  t === "compra" || t === "ajuste_entrada";
+  t === "compra" || t === "ajuste_entrada" || t === "producao";
 
 const UNIDADE_LONGA: Record<Unidade, [string, string]> = {
   unidade: ["Unidade", "Unidades"],

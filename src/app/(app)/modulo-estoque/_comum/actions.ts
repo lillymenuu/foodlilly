@@ -11,17 +11,20 @@ import {
   criarPosicaoOp,
   entradaOp,
   movimentosOp,
+  producaoOp,
   removerOp,
   salvarCadastroOp,
   transferirOp,
   type esquemaBaixa,
   type esquemaCadastro,
   type esquemaEntrada,
+  type esquemaProducao,
   type esquemaTransferencia,
   type MovimentoLista,
 } from "./operacoes";
 
 export type { MovimentoLista };
+export type { ResumoProducao } from "./operacoes";
 
 /** Atualiza a tela quando a operação deu certo. */
 function depois<R extends ResultadoSalvar>(r: R) {
@@ -55,4 +58,8 @@ export async function transferirEstoque(dados: z.input<typeof esquemaTransferenc
 
 export async function listarMovimentos(itemId: string): Promise<MovimentoLista[]> {
   return movimentosOp(await obterNegocioAtualId(), itemId);
+}
+
+export async function registrarProducao(dados: z.input<typeof esquemaProducao>) {
+  return depois(await producaoOp(await obterNegocioAtualId(), dados));
 }

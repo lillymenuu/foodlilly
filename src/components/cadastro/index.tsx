@@ -53,6 +53,7 @@ export function BannerCadastro<O extends string>({
   onOrdem,
   onNovo,
   abas,
+  filtros,
   semFerramentas,
 }: {
   titulo: string;
@@ -70,7 +71,10 @@ export function BannerCadastro<O extends string>({
   ordens: Record<O, string>;
   ordem: O;
   onOrdem: (ordem: O) => void;
-  onNovo: () => void;
+  /** Sem `onNovo`, o botão Novo não aparece. */
+  onNovo?: () => void;
+  /** Filtros extras ao lado da busca (ex.: select de categoria). */
+  filtros?: React.ReactNode;
 }) {
   return (
     <section className="flex flex-col gap-5 rounded-2xl bg-primary p-5 text-primary-foreground sm:p-6">
@@ -117,7 +121,8 @@ export function BannerCadastro<O extends string>({
               className="h-11 w-full rounded-lg bg-white/10 pr-3 pl-9 text-sm ring-1 ring-white/15 outline-none placeholder:text-primary-foreground/80 focus-visible:ring-2 focus-visible:ring-highlight"
             />
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+            {filtros}
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -148,15 +153,17 @@ export function BannerCadastro<O extends string>({
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button
-              variant="highlight"
-              size="lg"
-              className="h-11 flex-1 px-5 sm:flex-none"
-              onClick={onNovo}
-            >
-              <CirclePlus data-icon="inline-start" />
-              Novo
-            </Button>
+            {onNovo && (
+              <Button
+                variant="highlight"
+                size="lg"
+                className="h-11 flex-1 px-5 sm:flex-none"
+                onClick={onNovo}
+              >
+                <CirclePlus data-icon="inline-start" />
+                Novo
+              </Button>
+            )}
           </div>
         </div>
       )}

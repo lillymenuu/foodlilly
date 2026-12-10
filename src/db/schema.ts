@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm";
 import type { ConfigTabela, NutricaoInsumo } from "@/lib/nutricao";
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -807,7 +808,10 @@ export const posicoesEstoque = pgTable(
 
 export const MODOS_MINIMO = ["manual", "automatico"] as const;
 
-/** Insumo com cadastro no estoque (um por insumo). Saldo = soma dos lotes. */
+/**
+ * Item com cadastro no estoque: um insumo **ou** uma ficha (preparação/produto), um por item.
+ * Saldo = soma dos lotes. Preparações contam em unidades (rendimento da ficha).
+ */
 export const estoqueItens = pgTable(
   "estoque_itens",
   {
@@ -815,9 +819,12 @@ export const estoqueItens = pgTable(
     negocioId: uuid("negocio_id")
       .notNull()
       .references(() => negocios.id, { onDelete: "cascade" }),
-    insumoId: uuid("insumo_id")
-      .notNull()
-      .references(() => insumos.id, { onDelete: "cascade" }),
+    insumoId: uuid("insumo_id").references(() => insumos.id, {
+      onDelete: "cascade",
+    }),
+    fichaId: uuid("ficha_id").references(() => fichas.id, {
+      onDelete: "cascade",
+    }),
     /** Posição padrão das entradas. */
     posicaoId: uuid("posicao_id").references(() => posicoesEstoque.id, {
       onDelete: "set null",
@@ -847,7 +854,12 @@ export const estoqueItens = pgTable(
   },
   (t) => [
     uniqueIndex("estoque_itens_insumo_unico").on(t.insumoId),
+    uniqueIndex("estoque_itens_ficha_unico").on(t.fichaId),
     index("estoque_itens_negocio_idx").on(t.negocioId),
+    check(
+      "estoque_itens_um_alvo",
+      sql`num_nonnulls(${t.insumoId}, ${t.fichaId}) = 1`,
+    ),
   ],
 );
 
@@ -893,6 +905,10 @@ export const TIPOS_MOVIMENTO = [
   "vencimento",
   "ajuste_saida",
   "transferencia",
+  /** Entrada de uma preparação produzida. */
+  "producao",
+  /** Insumo baixado automaticamente por uma produção. */
+  "consumo_producao",
 ] as const;
 
 /** Histórico de entradas, baixas e transferências. */
@@ -928,6 +944,7 @@ export const estoqueMovimentos = pgTable(
     ),
     /** Funcionários responsáveis (ids). */
     responsaveis: jsonb().$type<string[]>().notNull().default([]),
+    observacao: text(),
     criadoEm: timestamp("criado_em", { withTimezone: true })
       .notNull()
       .defaultNow(),

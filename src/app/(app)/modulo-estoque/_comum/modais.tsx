@@ -58,8 +58,10 @@ import {
   hojeBr,
   situacaoDe,
   SITUACOES,
+  type Situacao,
   unidadeCurta,
   type CadastroEstoque,
+  type ItemComEstoque,
   type ItemEstoque,
   type Lote,
   type ModoMinimo,
@@ -68,13 +70,11 @@ import {
   type TipoMovimento,
 } from "./tipos";
 
-type Cadastrado = ItemEstoque & { cadastro: CadastroEstoque };
-
-const numero = (t: string) => {
+export const numero = (t: string) => {
   const n = paraNumero(t);
   return n == null || Number.isNaN(n) ? null : n;
 };
-const textoQtd = (n: number | null) =>
+export const textoQtd = (n: number | null) =>
   n == null ? "" : mascaraMilhar(paraTexto(n), 3);
 
 // ------------------------------------------------------------ Moldura
@@ -86,7 +86,7 @@ const ACAO: Record<"novo" | "editar" | "excluir" | "entrada", string> = {
   entrada: "bg-success text-white hover:bg-success/90",
 };
 
-function ModalBase({
+export function ModalBase({
   tipo,
   icone,
   titulo,
@@ -167,7 +167,7 @@ function ModalBase({
 }
 
 /** Campo numérico com a unidade à direita. */
-function CampoQtd({
+export function CampoQtd({
   id,
   rotulo,
   descricao,
@@ -360,77 +360,119 @@ export function ModalCadastro({
         erro={erros.posicaoId}
       />
 
-      <div className="flex flex-col gap-4 rounded-xl border bg-muted/30 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold">Estoque mínimo</p>
-            <p className="text-xs text-muted-foreground">Quando avisar para repor.</p>
-          </div>
-          <Alternador
-            rotulo="Como definir o estoque mínimo"
-            opcoes={[
-              { valor: "manual", rotulo: "Manual" },
-              { valor: "automatico", rotulo: "Automático" },
-            ]}
-            valor={modo}
-            onValor={setModo}
-          />
-        </div>
-        {modo === "manual" ? (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <CampoQtd
-                id="estoque-minimo"
-                rotulo="Estoque mínimo"
-                valor={minimo}
-                onValor={(v) => {
-                  setMinimo(v);
-                  setErros(semErro("estoqueMinimo"));
-                }}
-                unidade={un}
-                placeholder="Ex.: 5"
-                erro={erros.estoqueMinimo}
-              />
-              <CampoQtd
-                id="estoque-pedido"
-                rotulo="Ponto de pedido"
-                valor={pedido}
-                onValor={(v) => {
-                  setPedido(v);
-                  setErros(semErro("pontoPedido"));
-                }}
-                unidade={un}
-                placeholder="Ex.: 10"
-                erro={erros.pontoPedido}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Estoque mínimo é o nível crítico. Ponto de pedido é quando comprar de novo.
-            </p>
-          </>
-        ) : (
-          <div className="flex flex-col gap-2 text-xs text-muted-foreground">
-            <p>
-              Calculado pelo consumo dos últimos {DIAS_CONSUMO} dias (saídas, perdas e vencidos):
-              mínimo = {DIAS_MINIMO} dias de consumo; ponto de pedido = {DIAS_PEDIDO} dias.
-            </p>
-            {c &&
-              (c.consumoDia > 0 ? (
-                <p className="rounded-lg bg-card p-2 text-foreground">
-                  Consumo médio: {formatarQtd(Math.round(c.consumoDia * 1000) / 1000)} {un}/dia ·
-                  mínimo {formatarQtd(Math.round(c.consumoDia * DIAS_MINIMO * 1000) / 1000)} {un} ·
-                  pedido {formatarQtd(Math.round(c.consumoDia * DIAS_PEDIDO * 1000) / 1000)} {un}
-                </p>
-              ) : (
-                <p className="rounded-lg bg-card p-2">
-                  Ainda sem saídas nos últimos {DIAS_CONSUMO} dias: os avisos começam quando houver
-                  consumo.
-                </p>
-              ))}
-          </div>
-        )}
-      </div>
+      <SecaoMinimo
+        modo={modo}
+        onModo={setModo}
+        minimo={minimo}
+        onMinimo={setMinimo}
+        pedido={pedido}
+        onPedido={setPedido}
+        erros={erros}
+        onErros={setErros}
+        unidade={un}
+        cadastro={c}
+      />
     </ModalBase>
+  );
+}
+
+/** Estoque mínimo e ponto de pedido: manual ou automático (pelo consumo). */
+export function SecaoMinimo({
+  modo,
+  onModo,
+  minimo,
+  onMinimo,
+  pedido,
+  onPedido,
+  erros,
+  onErros,
+  unidade,
+  cadastro,
+  textoAviso = "Quando avisar para repor.",
+}: {
+  modo: ModoMinimo;
+  onModo: (m: ModoMinimo) => void;
+  minimo: string;
+  onMinimo: (v: string) => void;
+  pedido: string;
+  onPedido: (v: string) => void;
+  erros: Record<string, string>;
+  onErros: (f: (e: Record<string, string>) => Record<string, string>) => void;
+  unidade?: string;
+  cadastro: CadastroEstoque | null;
+  textoAviso?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border bg-muted/30 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold">Estoque mínimo</p>
+          <p className="text-xs text-muted-foreground">{textoAviso}</p>
+        </div>
+        <Alternador
+          rotulo="Como definir o estoque mínimo"
+          opcoes={[
+            { valor: "manual", rotulo: "Manual" },
+            { valor: "automatico", rotulo: "Automático" },
+          ]}
+          valor={modo}
+          onValor={onModo}
+        />
+      </div>
+      {modo === "manual" ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <CampoQtd
+              id="estoque-minimo"
+              rotulo="Estoque mínimo"
+              valor={minimo}
+              onValor={(v) => {
+                onMinimo(v);
+                onErros(semErro("estoqueMinimo"));
+              }}
+              unidade={unidade}
+              placeholder="Ex.: 5"
+              erro={erros.estoqueMinimo}
+            />
+            <CampoQtd
+              id="estoque-pedido"
+              rotulo="Ponto de pedido"
+              valor={pedido}
+              onValor={(v) => {
+                onPedido(v);
+                onErros(semErro("pontoPedido"));
+              }}
+              unidade={unidade}
+              placeholder="Ex.: 10"
+              erro={erros.pontoPedido}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Estoque mínimo é o nível crítico. Ponto de pedido é quando comprar de novo.
+          </p>
+        </>
+      ) : (
+        <div className="flex flex-col gap-2 text-xs text-muted-foreground">
+          <p>
+            Calculado pelo consumo dos últimos {DIAS_CONSUMO} dias (saídas, perdas e vencidos):
+            mínimo = {DIAS_MINIMO} dias de consumo; ponto de pedido = {DIAS_PEDIDO} dias.
+          </p>
+          {cadastro &&
+            (cadastro.consumoDia > 0 ? (
+              <p className="rounded-lg bg-card p-2 text-foreground">
+                Consumo médio: {formatarQtd(Math.round(cadastro.consumoDia * 1000) / 1000)} {unidade}/dia ·
+                mínimo {formatarQtd(Math.round(cadastro.consumoDia * DIAS_MINIMO * 1000) / 1000)} {unidade} ·
+                pedido {formatarQtd(Math.round(cadastro.consumoDia * DIAS_PEDIDO * 1000) / 1000)} {unidade}
+              </p>
+            ) : (
+              <p className="rounded-lg bg-card p-2">
+                Ainda sem saídas nos últimos {DIAS_CONSUMO} dias: os avisos começam quando houver
+                consumo.
+              </p>
+            ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -444,7 +486,7 @@ export function ModalEntrada({
   onFechar,
   onConcluido,
 }: {
-  item: Cadastrado;
+  item: ItemEstoque & { cadastro: CadastroEstoque };
   posicoes: Posicao[];
   responsaveis: Responsavel[];
   onPosicaoCriada: (p: Posicao) => void;
@@ -616,12 +658,17 @@ export function ModalBaixa({
   item,
   posicoes,
   responsaveis,
+  titulo = "Baixa no estoque",
+  tipos = BAIXAS,
   onFechar,
   onConcluido,
 }: {
-  item: Cadastrado;
+  item: ItemComEstoque;
   posicoes: Posicao[];
   responsaveis: Responsavel[];
+  /** Preparações: "Consumir", com os tipos de consumo. */
+  titulo?: string;
+  tipos?: { valor: TipoMovimento; rotulo: string }[];
   onFechar: () => void;
   onConcluido: (titulo: string, descricao: string) => void;
 }) {
@@ -671,7 +718,7 @@ export function ModalBaixa({
     <ModalBase
       tipo="excluir"
       icone={Minus}
-      titulo="Baixa no estoque"
+      titulo={titulo}
       descricao={item.nome}
       rotuloAcao="Confirmar baixa"
       salvando={salvando}
@@ -682,7 +729,7 @@ export function ModalBaixa({
     >
       <CaixaSaldo rotulo="Estoque disponível" quantidade={c.quantidade} unidade={item.unidade} />
       {c.quantidade <= 0 ? (
-        <Aviso tipo="info">Sem saldo para dar baixa. Registre uma entrada primeiro.</Aviso>
+        <Aviso tipo="info">Sem saldo para dar baixa.</Aviso>
       ) : (
         <>
           <CampoData rotulo="Data da baixa" valor={data} onValor={setData} erro={erros.data} />
@@ -742,7 +789,7 @@ export function ModalBaixa({
           </CampoQtd>
           <CampoModal id="baixa-tipo" rotulo="Tipo de baixa">
             <SelectNativo id="baixa-tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoMovimento)}>
-              {BAIXAS.map((t) => (
+              {tipos.map((t) => (
                 <option key={t.valor} value={t.valor}>
                   {t.rotulo}
                 </option>
@@ -765,7 +812,7 @@ export function ModalTransferir({
   onFechar,
   onConcluido,
 }: {
-  item: Cadastrado;
+  item: ItemComEstoque;
   posicoes: Posicao[];
   onPosicaoCriada: (p: Posicao) => void;
   onFechar: () => void;
@@ -838,7 +885,7 @@ export function ModalTransferir({
     >
       {semSaldo ? (
         <Aviso tipo="info">
-          Este insumo está sem saldo. Faça uma entrada com a posição definida primeiro.
+          Sem saldo para transferir. Registre uma entrada com a posição definida primeiro.
         </Aviso>
       ) : (
         <>
@@ -863,7 +910,7 @@ export function ModalTransferir({
           <CampoPosicao
             id="transf-destino"
             rotulo="Para (destino)"
-            descricao="Para onde o insumo vai."
+            descricao="Para onde o item vai."
             posicoes={posicoes}
             excluir={origem}
             valor={destino}
@@ -906,12 +953,18 @@ export function ModalTransferir({
 export function ModalDetalhes({
   item,
   posicoes,
+  situacao,
+  semLotes = "Sem saldo. Use Repor para registrar uma entrada.",
   onConfigurar,
   onRemover,
   onFechar,
 }: {
-  item: Cadastrado;
+  item: ItemComEstoque;
   posicoes: Posicao[];
+  /** Situação mostrada no cabeçalho (preparações têm as próprias). */
+  situacao?: Situacao;
+  /** Texto da lista de lotes vazia. */
+  semLotes?: string;
   onConfigurar: () => void;
   onRemover: () => void;
   onFechar: () => void;
@@ -919,7 +972,7 @@ export function ModalDetalhes({
   const c = item.cadastro;
   const un = unidadeCurta(item.unidade);
   const nomePos = new Map(posicoes.map((p) => [p.id, p.nome]));
-  const s = SITUACOES[situacaoDe(c)];
+  const s = SITUACOES[situacao ?? situacaoDe(c)];
   const [movimentos, setMovimentos] = useState<MovimentoLista[] | null>(null);
 
   useEffect(() => {
@@ -1014,7 +1067,7 @@ export function ModalDetalhes({
               </div>
             ) : (
               <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
-                Sem saldo. Use Repor para registrar uma entrada.
+                {semLotes}
               </p>
             )}
           </section>
@@ -1066,6 +1119,7 @@ export function ModalDetalhes({
                               ? `${m.origem ?? "sem posição"} → ${m.destino ?? "sem posição"}`
                               : null,
                             m.responsaveis.length ? m.responsaveis.join(", ") : null,
+                            m.observacao,
                           ]
                             .filter(Boolean)
                             .join(" · ")}

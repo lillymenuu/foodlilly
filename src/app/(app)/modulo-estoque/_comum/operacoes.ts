@@ -8,6 +8,8 @@ import {
   estoqueItens,
   estoqueLotes,
   estoqueMovimentos,
+  fichaItens,
+  fichas,
   funcionarios,
   insumos,
   MODOS_MINIMO,
@@ -16,7 +18,10 @@ import {
 } from "@/db/schema";
 import { errosPorCampo, type ResultadoSalvar } from "@/lib/validacao";
 
-import { formatarQtd, hojeBr, type TipoMovimento } from "./tipos";
+import { carregarTudo } from "../../modulo-precificacao/receitas/dados";
+import { volumeAproveitavel } from "../../modulo-precificacao/insumos/tipos";
+
+import { formatarQtd, hojeBr, type TipoMovimento, type Unidade } from "./tipos";
 
 const id = z.uuid();
 const FALHA: ResultadoSalvar = {
@@ -126,7 +131,9 @@ export async function criarPosicaoOp(
 
 export const esquemaCadastro = z
   .object({
-    insumoId: id,
+    /** Um dos dois: insumo (Estoque de insumos) ou ficha (Estoque de preparações). */
+    insumoId: id.optional(),
+    fichaId: id.optional(),
     posicaoId: id.nullable(),
     minimoModo: z.enum(MODOS_MINIMO),
     estoqueMinimo: limite,
@@ -139,7 +146,27 @@ export const esquemaCadastro = z
       d.pontoPedido == null ||
       d.pontoPedido >= d.estoqueMinimo,
     { path: ["pontoPedido"], message: "Use um valor maior ou igual ao mínimo." },
-  );
+  )
+  .refine((d) => Boolean(d.insumoId) !== Boolean(d.fichaId), {
+    path: ["insumoId"],
+    message: "Item inválido.",
+  });
+
+/** Massa ou recheio do negócio (preparações vão ao estoque; produtos não). */
+async function preparacaoDoNegocio(negocioId: string, fichaId: string) {
+  const [f] = await db
+    .select({ id: fichas.id, nome: fichas.nome, rendimento: fichas.rendimento })
+    .from(fichas)
+    .where(
+      and(
+        eq(fichas.id, fichaId),
+        eq(fichas.negocioId, negocioId),
+        inArray(fichas.tipo, ["massa", "recheio"]),
+      ),
+    )
+    .limit(1);
+  return f;
+}
 
 export async function salvarCadastroOp(
   negocioId: string,
@@ -149,12 +176,15 @@ export async function salvarCadastroOp(
   if (!r.success) return invalido(r.error);
   const d = r.data;
 
-  const [insumo] = await db
-    .select({ id: insumos.id })
-    .from(insumos)
-    .where(and(eq(insumos.id, d.insumoId), eq(insumos.negocioId, negocioId)))
-    .limit(1);
-  if (!insumo) return { ok: false, mensagem: "Insumo não encontrado. Recarregue a página." };
+  if (d.insumoId) {
+    const [insumo] = await db
+      .select({ id: insumos.id })
+      .from(insumos)
+      .where(and(eq(insumos.id, d.insumoId), eq(insumos.negocioId, negocioId)))
+      .limit(1);
+    if (!insumo) return { ok: false, mensagem: "Insumo não encontrado. Recarregue a página." };
+  } else if (!(await preparacaoDoNegocio(negocioId, d.fichaId!)))
+    return { ok: false, mensagem: "Receita não encontrada. Recarregue a página." };
   if (!(await posicaoValida(negocioId, d.posicaoId)))
     return { ok: false, mensagem: "Posição não encontrada.", erros: { posicaoId: "Escolha outra posição." } };
 
@@ -168,11 +198,11 @@ export async function salvarCadastroOp(
   try {
     await db
       .insert(estoqueItens)
-      .values({ negocioId, insumoId: d.insumoId, ...campos })
+      .values({ negocioId, insumoId: d.insumoId ?? null, fichaId: d.fichaId ?? null, ...campos })
       .onConflictDoUpdate({
-        target: estoqueItens.insumoId,
+        target: d.insumoId ? estoqueItens.insumoId : estoqueItens.fichaId,
         set: campos,
-        // Só atualiza se o item for deste negócio (o insumo já foi conferido acima).
+        // Só atualiza se o item for deste negócio (insumo/ficha já conferidos acima).
         setWhere: eq(estoqueItens.negocioId, negocioId),
       });
   } catch (erro) {
@@ -234,7 +264,7 @@ export async function entradaOp(
     const lotes = await lotesComSaldo(item.id);
     const qtd = lotes.reduce((s, l) => s + l.quantidade, 0);
     if (qtd > EPS) custo = lotes.reduce((s, l) => s + l.quantidade * l.custoUnitario, 0) / qtd;
-    else {
+    else if (item.insumoId) {
       const [insumo] = await db
         .select({ volume: insumos.volume, custo: insumos.custo })
         .from(insumos)
@@ -455,6 +485,7 @@ export type MovimentoLista = {
   origem: string | null;
   destino: string | null;
   responsaveis: string[];
+  observacao: string | null;
 };
 
 /** Últimas movimentações de um item (para o modal de detalhes). */
@@ -473,6 +504,7 @@ export async function movimentosOp(negocioId: string, itemId: string): Promise<M
         origemId: estoqueMovimentos.posicaoOrigemId,
         destinoId: estoqueMovimentos.posicaoDestinoId,
         responsaveis: estoqueMovimentos.responsaveis,
+        observacao: estoqueMovimentos.observacao,
       })
       .from(estoqueMovimentos)
       .leftJoin(estoqueLotes, eq(estoqueLotes.id, estoqueMovimentos.loteId))
@@ -500,5 +532,208 @@ export async function movimentosOp(negocioId: string, itemId: string): Promise<M
     origem: m.origemId ? (nomePos.get(m.origemId) ?? null) : null,
     destino: m.destinoId ? (nomePos.get(m.destinoId) ?? null) : null,
     responsaveis: m.responsaveis.flatMap((r) => nomePessoa.get(r) ?? []),
+    observacao: m.observacao,
   }));
+}
+
+// ------------------------------------------------------------ Produção (preparações)
+
+export const esquemaProducao = z.object({
+  fichaId: id,
+  data: dataMov,
+  /** Em unidades da preparação (rendimento da ficha). */
+  quantidade,
+  /** Vazio = código automático. */
+  lote: z.string().trim().max(40, "Use no máximo 40 caracteres.").nullable(),
+  validade: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").nullable(),
+  posicaoId: id.nullable(),
+  responsaveis,
+  observacao: z.string().trim().max(500, "Use no máximo 500 caracteres.").nullable(),
+});
+
+export type InsumoBaixado = {
+  nome: string;
+  unidade: Unidade;
+  /** Quanto saiu do estoque. */
+  quantidade: number;
+  /** Quanto a receita pedia além do saldo (não baixado). */
+  faltou: number;
+};
+
+export type ResumoProducao = {
+  quantidade: number;
+  lote: string;
+  baixados: InsumoBaixado[];
+  /** Insumos da ficha que não estão no Estoque de insumos (nada baixado). */
+  foraDoEstoque: string[];
+};
+
+/** Código automático do lote: P + AAMMDD-HHMM (horário de Brasília). */
+export function codigoLoteAutomatico(agora = new Date()) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      year: "2-digit",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(agora)
+      .map((x) => [x.type, x.value]),
+  );
+  return `P${p.year}${p.month}${p.day}-${p.hour}${p.minute}`;
+}
+
+/**
+ * Registra a produção de uma massa/recheio: cria o lote da preparação (custo = custo
+ * por unidade da ficha) e baixa por FIFO os ingredientes e embalagens da ficha que
+ * estão no Estoque de insumos (quantidade da ficha ÷ aproveitamento × unidades ÷ rendimento),
+ * até o saldo de cada um.
+ */
+export async function producaoOp(
+  negocioId: string,
+  dados: z.input<typeof esquemaProducao>,
+): Promise<ResultadoSalvar & { resumo?: ResumoProducao }> {
+  const r = esquemaProducao.safeParse(dados);
+  if (!r.success) return invalido(r.error);
+  const d = r.data;
+  const ficha = await preparacaoDoNegocio(negocioId, d.fichaId);
+  if (!ficha) return { ok: false, mensagem: "Receita não encontrada. Recarregue a página." };
+  if (!(await posicaoValida(negocioId, d.posicaoId)))
+    return { ok: false, mensagem: "Posição não encontrada.", erros: { posicaoId: "Escolha outra posição." } };
+
+  const [{ resultados }, usados, pessoas] = await Promise.all([
+    carregarTudo(negocioId),
+    db
+      .select({
+        insumoId: fichaItens.insumoId,
+        quantidade: fichaItens.quantidade,
+        nome: insumos.nome,
+        unidade: insumos.unidade,
+        volume: insumos.volume,
+        perda: insumos.perda,
+        itemId: estoqueItens.id,
+      })
+      .from(fichaItens)
+      .innerJoin(insumos, eq(insumos.id, fichaItens.insumoId))
+      .leftJoin(estoqueItens, eq(estoqueItens.insumoId, insumos.id))
+      .where(
+        and(
+          eq(fichaItens.fichaId, ficha.id),
+          inArray(fichaItens.tipo, ["ingrediente", "embalagem"]),
+          eq(insumos.negocioId, negocioId),
+        ),
+      )
+      .orderBy(asc(fichaItens.ordem)),
+    responsaveisValidos(negocioId, d.responsaveis),
+  ]);
+  const custo = resultados.get(ficha.id)?.custoPorcao ?? 0;
+  const fator = d.quantidade / (ficha.rendimento > 0 ? ficha.rendimento : 1);
+
+  // Quanto de cada insumo (mesmo insumo em duas linhas soma).
+  const porInsumo = new Map<string, { nome: string; unidade: Unidade; itemId: string | null; total: number }>();
+  for (const u of usados) {
+    if (!u.insumoId) continue;
+    const aproveitavel = volumeAproveitavel(u.volume, u.perda);
+    const bruto = aproveitavel > 0 ? (u.quantidade * u.volume) / aproveitavel : u.quantidade;
+    const atual = porInsumo.get(u.insumoId);
+    porInsumo.set(u.insumoId, {
+      nome: u.nome,
+      unidade: u.unidade,
+      itemId: u.itemId,
+      total: (atual?.total ?? 0) + bruto * fator,
+    });
+  }
+  const noEstoque = [...porInsumo.values()].filter((i) => i.itemId);
+  const lotesPorItem = await Promise.all(noEstoque.map((i) => lotesComSaldo(i.itemId!)));
+
+  const codigo = d.lote || codigoLoteAutomatico();
+  const loteId = crypto.randomUUID();
+  const itemId = crypto.randomUUID();
+  const baixados: InsumoBaixado[] = [];
+  const consultasInsumos = noEstoque.flatMap((ins, k) => {
+    const lotes = lotesPorItem[k];
+    const total = arred3(ins.total);
+    const disponivel = lotes.reduce((s, l) => s + l.quantidade, 0);
+    const partes = consumir(lotes, Math.min(total, disponivel));
+    const saiu = arred3(partes.reduce((s, p) => s + p.usar, 0));
+    baixados.push({
+      nome: ins.nome,
+      unidade: ins.unidade,
+      quantidade: saiu,
+      faltou: Math.max(arred3(total - saiu), 0),
+    });
+    return partes.flatMap(({ lote, usar }) => [
+      db
+        .update(estoqueLotes)
+        .set({ quantidade: sql`greatest(${estoqueLotes.quantidade} - ${usar}, 0)` })
+        .where(eq(estoqueLotes.id, lote.id)),
+      db.insert(estoqueMovimentos).values({
+        negocioId,
+        itemId: ins.itemId!,
+        loteId: lote.id,
+        tipo: "consumo_producao" as const,
+        quantidade: usar,
+        custoUnitario: lote.custoUnitario,
+        data: d.data,
+        posicaoOrigemId: lote.posicaoId,
+        responsaveis: pessoas,
+        observacao: `Produção de ${formatarQtd(d.quantidade)} un. de ${ficha.nome} (lote ${codigo})`,
+      }),
+    ]);
+  });
+
+  try {
+    // O item da preparação é criado na primeira produção; depois só ganha lotes.
+    await db
+      .insert(estoqueItens)
+      .values({ id: itemId, negocioId, fichaId: ficha.id, posicaoId: d.posicaoId })
+      .onConflictDoNothing({ target: estoqueItens.fichaId });
+    const [item] = await db
+      .select({ id: estoqueItens.id })
+      .from(estoqueItens)
+      .where(and(eq(estoqueItens.fichaId, ficha.id), eq(estoqueItens.negocioId, negocioId)))
+      .limit(1);
+    if (!item) return FALHA;
+    await db.batch([
+      db.insert(estoqueLotes).values({
+        id: loteId,
+        negocioId,
+        itemId: item.id,
+        posicaoId: d.posicaoId,
+        lote: codigo,
+        validade: d.validade,
+        quantidade: arred3(d.quantidade),
+        custoUnitario: custo,
+        entradaEm: d.data,
+      }),
+      db.insert(estoqueMovimentos).values({
+        negocioId,
+        itemId: item.id,
+        loteId,
+        tipo: "producao",
+        quantidade: arred3(d.quantidade),
+        custoUnitario: custo,
+        data: d.data,
+        posicaoDestinoId: d.posicaoId,
+        responsaveis: pessoas,
+        observacao: d.observacao || null,
+      }),
+      ...consultasInsumos,
+    ]);
+  } catch (erro) {
+    console.error("Erro ao registrar produção", erro);
+    return FALHA;
+  }
+  return {
+    ok: true,
+    resumo: {
+      quantidade: arred3(d.quantidade),
+      lote: codigo,
+      baixados,
+      foraDoEstoque: [...porInsumo.values()].filter((i) => !i.itemId).map((i) => i.nome),
+    },
+  };
 }
