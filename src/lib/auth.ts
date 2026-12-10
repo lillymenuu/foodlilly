@@ -1,6 +1,7 @@
 import "server-only";
 
 import { betterAuth } from "better-auth";
+import { eq } from "drizzle-orm";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
@@ -137,6 +138,20 @@ export const auth = betterAuth({
               testeAte: new Date(Date.now() + DIAS_TESTE * 24 * 60 * 60 * 1000),
             })
             .onConflictDoNothing();
+        },
+      },
+    },
+    session: {
+      create: {
+        // O SuperAdmin só entra pelo login do painel (e-mail e senha). O Google existe só
+        // no login do cliente, então uma sessão vinda dele para o SuperAdmin é recusada.
+        before: async (sessao, ctx) => {
+          if (!ctx?.path?.startsWith("/callback")) return;
+          const [u] = await db
+            .select({ email: usuarios.email })
+            .from(usuarios)
+            .where(eq(usuarios.id, sessao.userId));
+          if (u && ehSuperAdmin(u.email)) return false;
         },
       },
     },

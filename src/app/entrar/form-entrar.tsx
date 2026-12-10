@@ -15,6 +15,8 @@ import {
 } from "@/components/acesso";
 import { authClient } from "@/lib/auth-client";
 
+import { contaEhDoPainel } from "./actions";
+
 export function FormEntrar({
   voltar,
   google,
@@ -42,6 +44,12 @@ export function FormEntrar({
     if (error) {
       setEntrando(null);
       return setErro(mensagemErroAcesso(error));
+    }
+    // A conta do SuperAdmin só entra pelo login do painel: encerra a sessão aberta agora.
+    if (await contaEhDoPainel()) {
+      await authClient.signOut();
+      setEntrando(null);
+      return setErro("Esta conta não tem acesso à área do cliente.");
     }
     router.replace(voltar);
     router.refresh();

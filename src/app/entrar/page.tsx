@@ -5,6 +5,7 @@ import { CircleCheck } from "lucide-react";
 
 import { Logo, MolduraAcesso } from "@/components/acesso";
 import { destinoSeguro } from "@/lib/destino";
+import { ehSuperAdmin } from "@/lib/papeis";
 import { Skeleton } from "@/components/ui/skeleton";
 import { googleAtivo } from "@/lib/auth";
 import { obterSessao } from "@/lib/negocio-atual";
@@ -61,8 +62,10 @@ async function Conteudo({
 }) {
   const sp = await searchParams;
   const voltar = destinoSeguro(sp.voltar);
-  // Já logado: segue direto para o sistema.
-  if (await obterSessao()) redirect(voltar);
+  // Já logado como cliente: segue direto para o sistema. A sessão do SuperAdmin
+  // (aberta pelo painel) não leva à área do cliente: mostra o formulário.
+  const sessao = await obterSessao();
+  if (sessao && !ehSuperAdmin(sessao.user.email)) redirect(voltar);
   return <FormEntrar voltar={voltar} google={googleAtivo} />;
 }
 
