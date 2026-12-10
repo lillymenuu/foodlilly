@@ -70,7 +70,7 @@ export function AppSidebar({
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="h-16 justify-center border-b border-sidebar-border">
+      <SidebarHeader className="h-16 justify-center">
         <Link
           href="/dashboard"
           onClick={fecharNoCelular}
@@ -220,7 +220,7 @@ function ModuloComSubmenu({
         </SidebarMenuButton>
 
         <CollapsibleContent>
-          <SidebarMenuSub className="my-1">
+          <SidebarMenuSub className="my-1 mr-0 pr-0">
             {modulo.paginas?.map((pagina) => (
               <SidebarMenuSubItem key={pagina.href}>
                 {pagina.bloqueado ? (
