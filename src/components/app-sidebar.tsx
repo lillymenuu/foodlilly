@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   ChefHat,
   ChevronRight,
@@ -252,7 +252,6 @@ function ModuloComSubmenu({
 }
 
 function BotaoSair() {
-  const router = useRouter();
   const [saindo, setSaindo] = useState(false);
   return (
     <SidebarMenuAction
@@ -262,9 +261,10 @@ function BotaoSair() {
       disabled={saindo}
       onClick={async () => {
         setSaindo(true);
-        await authClient.signOut();
-        router.replace("/entrar");
-        router.refresh();
+        await authClient.signOut().catch(() => undefined);
+        // Recarrega a página inteira: zera o estado guardado pelo Next (o botão
+        // girando voltava no próximo login) e as telas do usuário anterior.
+        window.location.replace("/entrar");
       }}
     >
       {saindo ? <LoaderCircle className="animate-spin" /> : <LogOut />}

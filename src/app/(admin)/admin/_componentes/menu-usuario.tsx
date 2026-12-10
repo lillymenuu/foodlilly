@@ -27,9 +27,9 @@ export function MenuUsuario({
 
   async function sair() {
     setSaindo(true);
-    await authClient.signOut();
-    router.replace("/admin/entrar");
-    router.refresh();
+    await authClient.signOut().catch(() => undefined);
+    // Página inteira: zera o estado guardado pelo Next e as telas anteriores.
+    window.location.replace("/admin/entrar");
   }
 
   return (
