@@ -47,7 +47,7 @@ Visual no estilo do **TailAdmin** (fundo cinza bem claro, cards brancos com bord
   - Módulo com subpáginas tem página central (`<ModuloHub href="/modulo" />`) com cards; `grupo` separa seções; `bloqueado: true` mostra cadeado e "Em breve", sem link nem página.
   - Subpáginas ainda vazias usam `<EmBreve href="..." />` (título e descrição vêm do config).
   - `dashboard/` (antigo Início): banner de boas-vindas + cards de "Serviços disponíveis" (3 colunas a partir de `xl`). Nome do usuário e plano ainda fixos no código.
-- **Largura:** o layout limita o conteúdo a `max-w-6xl`. Telas com a largura inteira usam `<LarguraTotal>` (`src/components/largura-total.tsx`, com `100cqw` do `@container` no `SidebarInset`), na página ou num `layout.tsx` da rota: Dashboard, central de Precificar, Dados de entrada, Custeio, Equipamentos, Insumos, Receitas, Relatórios, Tabela nutricional e todo o Financeiro.
+- **Largura:** o layout limita o conteúdo a `max-w-6xl`. Telas com a largura inteira usam `<LarguraTotal>` (`src/components/largura-total.tsx`, com `100cqw` do `@container` no `SidebarInset`), na página ou num `layout.tsx` da rota: Dashboard, central de Precificar, Dados de entrada, Custeio, Equipamentos, Insumos, Receitas, Relatórios, Simulador, Tabela nutricional e todo o Financeiro.
 - Menu: só um módulo aberto por vez; no celular, escolher uma subpágina fecha a gaveta.
 - Menu recolhido no estilo TailAdmin (em `ui/sidebar.tsx`, vale para cliente e painel): 90 px de largura, ícones de 24 px em quadrados de 48 px centralizados, nome do grupo vira "•••" e só o primeiro elemento do botão (ícone ou avatar) aparece.
 - Inspiração das funcionalidades: menu da referência. Nomes de marca dela não são usados (ex.: "Deu Check" virou "Checklists").
@@ -101,6 +101,13 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 - Abas: Visão geral (indicadores, maior/menor margem, lista com filtro pela meta), Composição de custos (rosca + cards; passar o mouse num card destaca a fatia; variância e desvio padrão populacionais da margem) e Análise (margem por produto com linha da meta; preço = custo + lucro). "Baixar relatório" gera **PDF** A4 paisagem no navegador (`pdf.ts`, jspdf + jspdf-autotable, carregados só ao clicar): página 1 com Resumo financeiro, Composição de custos, Destaques e Análise estatística; depois a tabela "Detalhamento dos produtos" (peso, rendimento, custo de fabricação, preço, revenda, um preço por app de entrega com a taxa, preço/kg, margem R$ e %, nº de receitas); rodapé com o nome do negócio, data e "página / total". Cores do PDF em RGB espelhando `globals.css`.
 - **Margem meta**: coluna `negocios.margem_meta` (padrão 30), editada pelo lápis do indicador (`salvarMargemMeta`).
 - Gráficos: shadcn `chart` (Recharts 3). Cores por categoria em `--serie-1..5` (`globals.css`, utilitários `bg-serie-N`), ordem **validada para daltonismo** com o validador de paletas: não reordenar nem trocar sem validar. Legenda sempre visível; animações respeitam `prefers-reduced-motion`.
+
+## Simulador de promoções (`modulo-precificacao/simulador/`)
+
+- Combo com **produtos do catálogo** (fichas de produto; custo de 1 unidade = custo de fabricação da ficha, `custoPorcao × (1 + alíquota fixa)`, e a parte de embalagem) e **itens industrializados** (nome + custo, comprados prontos), com quantidade − / +. Preço do combo com máscara de dinheiro; "Vendidos separados" soma os preços das fichas e mostra o desconto.
+- Conta em `calculo.ts` (puro): sobra = preço − custos − imposto − maquineta; **margem = sobra ÷ preço** (a mesma da ficha); preço para a **margem meta** do negócio (`negocios.margem_meta`, a dos Relatórios) = custo ÷ (1 − meta − imposto − taxa), com "Usar este preço"; apps = preço ÷ (1 − taxa do app). Resultado ao vivo (sem botão "Calcular").
+- Taxas vêm de Dados de entrada; "Alterar taxas" muda só a simulação. Barra "Para onde vai o dinheiro" com `--serie-1..5` na ordem fixa.
+- Tabela `simulacoes` (nome, `itens` jsonb `ItemSimulacao`, preço, imposto/taxa só quando diferentes das do negócio). Custos **não** ficam gravados: ao abrir, vêm das fichas atuais. Nome vazio salva como `Simulacao_DDMMAAAA_HHMM`. Modal "Simulações salvas" (abrir, excluir); Compartilhar copia o resumo ou abre o WhatsApp.
 
 ## Tabela nutricional (`modulo-precificacao/tabela-nutricional/`)
 

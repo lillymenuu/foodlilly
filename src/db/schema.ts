@@ -733,3 +733,35 @@ export const configuracoes = pgTable("configuracoes", {
     .notNull()
     .defaultNow(),
 });
+
+/** Item de uma simulação de promoção (combo). */
+export type ItemSimulacao =
+  | { tipo: "produto"; fichaId: string; quantidade: number }
+  | { tipo: "industrializado"; nome: string; custo: number; quantidade: number };
+
+/**
+ * Simulações de promoção (Precificar > Simulador). Os custos dos produtos não
+ * ficam gravados: são recalculados das fichas ao abrir.
+ */
+export const simulacoes = pgTable(
+  "simulacoes",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    nome: text().notNull(),
+    itens: jsonb().$type<ItemSimulacao[]>().notNull(),
+    preco: numeric({ precision: 10, scale: 2, mode: "number" }).notNull(),
+    /** Taxas usadas nesta simulação (0 a 1), quando diferentes das do negócio. */
+    imposto: numeric({ precision: 6, scale: 4, mode: "number" }),
+    taxaCredito: numeric("taxa_credito", { precision: 6, scale: 4, mode: "number" }),
+    criadoEm: timestamp("criado_em", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("simulacoes_negocio_idx").on(t.negocioId)],
+);
