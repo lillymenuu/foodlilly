@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ChevronDown,
   ChevronRight,
   IdCard,
   KeyRound,
@@ -19,6 +18,7 @@ import { Bandeira } from "@/components/bandeira";
 import { Aviso } from "@/components/formulario";
 import { ModalCabecalho } from "@/components/modal-cabecalho";
 import { notificar } from "@/components/notificacoes";
+import { SelectNativo } from "@/components/cadastro/select-nativo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { authClient } from "@/lib/auth-client";
@@ -386,27 +386,22 @@ function ModalDados({ usuario, onFechar }: { usuario: Usuario; onFechar: () => v
               <label htmlFor="admin-perfil-pais" className="text-sm font-medium">
                 País
               </label>
-              <div className="relative flex h-11 items-center rounded-xl border border-input bg-background/60 focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/15">
-                <span className="pointer-events-none absolute left-3 flex" aria-hidden>
-                  <Bandeira codigo={pais.codigo} />
-                </span>
-                <select
-                  id="admin-perfil-pais"
-                  value={d.pais}
-                  onChange={(e) => {
-                    const novo = e.target.value;
-                    setD((a) => ({ ...a, pais: novo, telefone: mascaraTelefone(a.telefone, novo) }));
-                  }}
-                  className="h-full w-full appearance-none rounded-xl bg-transparent pr-9 pl-11 text-sm outline-none"
-                >
-                  {PAISES.map((p) => (
-                    <option key={p.codigo} value={p.codigo}>
-                      {p.nome}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 size-4 text-muted-foreground" />
-              </div>
+              <SelectNativo
+                id="admin-perfil-pais"
+                value={d.pais}
+                onChange={(e) => {
+                  const novo = e.target.value;
+                  setD((a) => ({ ...a, pais: novo, telefone: mascaraTelefone(a.telefone, novo) }));
+                }}
+                prefixo={<Bandeira codigo={pais.codigo} />}
+                className="h-11 rounded-xl bg-background/60 pl-3"
+              >
+                {PAISES.map((p) => (
+                  <option key={p.codigo} value={p.codigo}>
+                    {p.nome}
+                  </option>
+                ))}
+              </SelectNativo>
             </div>
             <CampoAcesso
               id="admin-perfil-telefone"
