@@ -188,10 +188,10 @@ export const navegacao: Modulo[] = [
         descricao: "Movimentações entre posições.",
       },
       {
-        titulo: "Relatório",
-        href: "/modulo-estoque/relatorio",
+        titulo: "Controle de estoque",
+        href: "/modulo-estoque/controle-estoque",
         icone: ClipboardList,
-        descricao: "Histórico de movimentações e valor em estoque.",
+        descricao: "Valor, consumo, giro, alertas e Curva ABC do estoque.",
       },
       {
         titulo: "Lista de compras",

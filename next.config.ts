@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
         destination: "/modulo-financeiro/:caminho*",
         permanent: false,
       },
+      {
+        source: "/modulo-estoque/relatorio",
+        destination: "/modulo-estoque/controle-estoque",
+        permanent: false,
+      },
       { source: "/inicio", destination: "/dashboard", permanent: false },
       {
         source: "/precificar/:caminho*",
