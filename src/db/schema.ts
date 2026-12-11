@@ -4,6 +4,7 @@
 import { sql } from "drizzle-orm";
 
 import type { ConfigTabela, NutricaoInsumo } from "@/lib/nutricao";
+import type { ConfigEtiquetas } from "@/lib/etiquetas";
 import {
   boolean,
   check,
@@ -156,6 +157,8 @@ export const negocios = pgTable("negocios", {
   margemMeta: numeric("margem_meta", { precision: 5, scale: 2, mode: "number" })
     .notNull()
     .default(30),
+  /** Estoque > Etiquetas: papel, colunas e campos impressos (null = padrão). */
+  etiquetasConfig: jsonb("etiquetas_config").$type<ConfigEtiquetas>(),
 });
 
 /**
@@ -989,4 +992,59 @@ export const listaComprasItens = pgTable(
       .where(sql`${t.insumoId} is not null`),
     check("lista_compras_item_ou_nome", sql`${t.insumoId} is not null or ${t.nome} is not null`),
   ],
+);
+
+export const CONSERVACOES = ["ambiente", "resfriado", "congelado"] as const;
+
+/**
+ * Estoque > Etiquetas: produtos com prazo de validade por conservação (em horas).
+ * Vem de uma ficha do Precificar (`ficha_id`, o nome acompanha a ficha) ou é avulso (`nome`).
+ */
+export const etiquetasProdutos = pgTable(
+  "etiquetas_produtos",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    fichaId: uuid("ficha_id").references(() => fichas.id, { onDelete: "cascade" }),
+    nome: text(),
+    conservacao: text({ enum: CONSERVACOES }).notNull().default("resfriado"),
+    prazoAmbienteH: integer("prazo_ambiente_h"),
+    prazoResfriadoH: integer("prazo_resfriado_h"),
+    prazoCongeladoH: integer("prazo_congelado_h"),
+    instrucao: text(),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("etiquetas_produtos_negocio_idx").on(t.negocioId),
+    uniqueIndex("etiquetas_produtos_ficha_unica")
+      .on(t.negocioId, t.fichaId)
+      .where(sql`${t.fichaId} is not null`),
+    check("etiquetas_produtos_ficha_ou_nome", sql`${t.fichaId} is not null or ${t.nome} is not null`),
+  ],
+);
+
+/** Etiquetas impressas (histórico e destino do QR de rastreio). Os dados ficam como saíram. */
+export const etiquetasEmitidas = pgTable(
+  "etiquetas_emitidas",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    produtoId: uuid("produto_id").references(() => etiquetasProdutos.id, { onDelete: "set null" }),
+    fichaId: uuid("ficha_id").references(() => fichas.id, { onDelete: "set null" }),
+    nome: text().notNull(),
+    conservacao: text({ enum: CONSERVACOES }).notNull(),
+    manipuladoEm: timestamp("manipulado_em", { withTimezone: true }).notNull(),
+    validadeEm: timestamp("validade_em", { withTimezone: true }).notNull(),
+    responsavel: text().notNull(),
+    lote: text(),
+    quantidade: text(),
+    instrucao: text(),
+    copias: integer().notNull().default(1),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("etiquetas_emitidas_negocio_idx").on(t.negocioId, t.criadoEm)],
 );
