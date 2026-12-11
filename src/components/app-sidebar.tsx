@@ -50,16 +50,16 @@ export function AppSidebar({ pathname = "" }: { pathname?: string }) {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="h-16 justify-center">
+      <SidebarHeader className="h-18 justify-center">
         <Link
           href="/dashboard"
           onClick={fecharNoCelular}
-          className="flex items-center gap-2 px-1 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+          className="flex items-center gap-3 px-1.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-            <ChefHat className="size-5" />
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground">
+            <ChefHat className="size-6" />
           </span>
-          <span className="text-lg font-semibold tracking-tight text-foreground group-data-[collapsible=icon]:hidden">
+          <span className="text-2xl font-bold tracking-wide text-foreground group-data-[collapsible=icon]:hidden">
             foodlilly
           </span>
         </Link>
