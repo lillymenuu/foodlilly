@@ -45,34 +45,51 @@ import {
 export const metadata: Metadata = { title: "Dashboard · foodlilly" };
 
 export default function DashboardPage() {
+  // Um só <Suspense> para a página toda: com vários, o React mostra a saudação primeiro e
+  // segura o painel por ~300 ms (para não piscar), e a tela demora mais para ficar pronta.
   return (
     <LarguraTotal>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <Suspense
-            fallback={
-              <h1 className="text-2xl font-semibold tracking-tight">Olá!</h1>
-            }
-          >
-            <Saudacao />
-          </Suspense>
-          <p className="text-sm text-muted-foreground">
-            Acompanhe seus preços, o caixa e o estoque em um só lugar.
-          </p>
-          <Suspense fallback={<span className="h-6" />}>
-            <SelosPlano />
-          </Suspense>
-        </div>
-        <Button render={<Link href="/modulo-precificacao" />}>
-          Calcular preço
-          <ArrowRight data-icon="inline-end" />
-        </Button>
-      </div>
-
-      <Suspense fallback={<Carregando />}>
+      <Suspense
+        fallback={
+          <>
+            <Topo
+              saudacao={
+                <h1 className="text-2xl font-semibold tracking-tight">Olá!</h1>
+              }
+              selos={<Skeleton className="h-6 w-56 rounded-full" />}
+            />
+            <Carregando />
+          </>
+        }
+      >
+        <Topo saudacao={<Saudacao />} selos={<SelosPlano />} />
         <Painel />
       </Suspense>
     </LarguraTotal>
+  );
+}
+
+function Topo({
+  saudacao,
+  selos,
+}: {
+  saudacao: React.ReactNode;
+  selos: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col gap-2">
+        {saudacao}
+        <p className="text-sm text-muted-foreground">
+          Acompanhe seus preços, o caixa e o estoque em um só lugar.
+        </p>
+        {selos}
+      </div>
+      <Button render={<Link href="/modulo-precificacao" />}>
+        Calcular preço
+        <ArrowRight data-icon="inline-end" />
+      </Button>
+    </div>
   );
 }
 
