@@ -47,7 +47,7 @@ Visual no estilo do **TailAdmin** (fundo cinza bem claro, cards brancos com bord
   - Módulo com subpáginas tem página central (`<ModuloHub href="/modulo" />`) com cards; `grupo` separa seções; `bloqueado: true` mostra cadeado e "Em breve", sem link nem página.
   - Subpáginas ainda vazias usam `<EmBreve href="..." />` (título e descrição vêm do config).
   - `dashboard/` (antigo Início): banner de boas-vindas + cards de "Serviços disponíveis" (3 colunas a partir de `xl`). Nome do usuário e plano ainda fixos no código.
-- **Largura:** o layout limita o conteúdo a `max-w-6xl`. Telas com a largura inteira usam `<LarguraTotal>` (`src/components/largura-total.tsx`, com `100cqw` do `@container` no `SidebarInset`), na página ou num `layout.tsx` da rota: Dashboard, central de Precificar, Dados de entrada, Custeio, Equipamentos, Insumos, Receitas, Relatórios, Simulador, Tabela nutricional, Estoque de insumos, Estoque de preparações, Estoque de produtos, Posições, Transferências, Controle de estoque e todo o Financeiro.
+- **Largura:** o layout limita o conteúdo a `max-w-6xl`. Telas com a largura inteira usam `<LarguraTotal>` (`src/components/largura-total.tsx`, com `100cqw` do `@container` no `SidebarInset`), na página ou num `layout.tsx` da rota: Dashboard, central de Precificar, Dados de entrada, Custeio, Equipamentos, Insumos, Receitas, Relatórios, Simulador, Tabela nutricional, Estoque de insumos, Estoque de preparações, Estoque de produtos, Posições, Transferências, Controle de estoque, Lista de compras e todo o Financeiro.
 - Menu: só um módulo aberto por vez; no celular, escolher uma subpágina fecha a gaveta. Largura de 15rem (`SIDEBAR_WIDTH`), submenu sem recuo à direita: o maior nome ("Simulador de promoções") cabe inteiro; nome novo maior que ele precisa ser conferido.
 - Menu recolhido no estilo TailAdmin (em `ui/sidebar.tsx`, vale para cliente e painel): 90 px de largura, ícones de 24 px em quadrados de 48 px centralizados, nome do grupo vira "•••" e só o primeiro elemento do botão (ícone ou avatar) aparece.
 - Inspiração das funcionalidades: menu da referência. Nomes de marca dela não são usados (ex.: "Deu Check" virou "Checklists").
@@ -143,7 +143,7 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 - Operações em `operacoes.ts` (recebem o `negocioId`; testáveis fora do Next) e `actions.ts` só as embrulha com a sessão e o `refresh()`. Baixa automática por FIFO (data de entrada); manual escolhe o lote. Transferência move o lote inteiro ou divide em um lote novo no destino. Ajuste de entrada entra pelo custo médio (sem saldo, pelo preço do insumo). Compra **não** altera o preço do insumo no Precificar.
 - Tela: grade de até 5 colunas (a partir de `xl`), com **paginação de 20 itens** (grade e lista; busca, filtro e ordem voltam à página 1) e cards compactos (selo da situação, número grande, nível com Mín/Ped, valor, Repor/Baixa/Transferir, Ver detalhes) ou lista (lembrada no navegador), filtros Todos/No estoque/Para repor/Pendentes, aviso de lote vencido ou vencendo em 7 dias. Detalhes: lotes, últimas 50 movimentações, Configurar e Remover do estoque.
 - **Código compartilhado** do estoque em `modulo-estoque/_comum/` (tipos, operações, actions, campos, modais, `pecas.tsx` e `dados.ts` com `carregarCadastros(negocioId, "insumo" | "ficha")`). `estoque_itens` aponta para **um** de `insumo_id` ou `ficha_id` (check `num_nonnulls = 1`).
-- Pendentes: multi-seleção, páginas Responsáveis/Lista de compras/Etiquetas, foto nos cards de produto.
+- Pendentes: multi-seleção, páginas Responsáveis/Etiquetas, foto nos cards de produto.
 
 ## Estoque de preparações e de produtos (`modulo-estoque/preparacoes/` e `/produtos/`)
 
@@ -179,6 +179,15 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 - **Relatórios** (modal `modal-relatorio.tsx`): tipo, estoque (Todos ou um; Indicadores só um por vez), período (quando o tipo pede) e formato **PDF** (`pdf.ts`, jspdf A4 paisagem, cartões de resumo + tabelas + observações + rodapé com o negócio) ou **Excel** (`excel.ts`, aba Resumo + uma aba por seção, números com formato). Os dois desenham o mesmo `Relatorio` montado por `montarRelatorio` (`relatorios.ts`, puro): Estado atual, Inventário do período, Movimentações, Ajustes, Lista de compras, Indicadores e Curva ABC. Bibliotecas só carregam ao clicar.
   - Movimentos do período vêm pela action `movimentosDoPeriodo(inicio)` (de `inicio` até hoje, máx. 20 mil). **Inventário**: saldo final = saldo atual − movimentos depois do fim; saldo inicial = final − entradas + saídas do período (transferência não conta).
   - Lista de compras: itens Crítico/Atenção; comprar = ponto de pedido (ou mínimo) − saldo; custo = custo médio dos lotes ou `custoReferencia` (insumo: custo ÷ volume; ficha: custo da última produção).
+
+## Lista de compras (`modulo-estoque/lista-de-compras/`)
+
+- **Sugestão calculada na hora** (`montarLista` em `tipos.ts`, puro): insumos do estoque em Crítico/Atenção; falta = ponto de pedido (ou mínimo) − saldo; compra em **embalagens do cadastro do insumo** (⌈falta ÷ volume⌉, estimado = embalagens × preço do Precificar; "2 × 1 kg"). Zerado sem limites sugere 1 embalagem e avisa.
+- Tabela `lista_compras_itens` guarda **só as escolhas** (uma lista em andamento por negócio): por insumo (índice único parcial) `comprado`, `embalagens` ajustadas, `removido` (vai para "Fora da lista"), `incluido` (adicionado sem precisar); ou item **avulso** (`nome` + `detalhe`, fora do estoque). Operações em `operacoes.ts` (testáveis), actions em `actions.ts`.
+- Tela: abas Comprar | Para produzir (preparações e produtos abaixo do mínimo, com link para produzir), progresso, grupos por categoria (corredores), caixa grande de marcar, − / + de embalagens com "sugerido: N", barra fixa no celular com Concluir. Marcar/ajustar/tirar mudam na tela na hora (sem `refresh()`, para não piscar no mercado; desfaz se der erro); dados novos do servidor substituem o estado local.
+- **Concluir compras** (`concluirComprasOp`): para cada insumo marcado, confirma embalagens, preço pago e validade; registra uma entrada `compra` (lote novo, custo = preço ÷ volume, posição padrão do item ou a escolhida, responsáveis); insumo sem cadastro no estoque ganha o cadastro; opção de **atualizar o preço no Precificar**; os concluídos e os avulsos marcados saem da lista. Sem transação (Neon HTTP): o que falhar continua na lista e é avisado.
+- Compartilhar: WhatsApp (texto por categoria), copiar, PDF/Excel (`arquivo.ts` monta um `Relatorio` desenhado pelos `pdf.ts`/`excel.ts` do Controle de estoque). "Recomeçar" apaga as escolhas.
+- Pendente: lançar a compra no Financeiro (conta e categoria).
 
 ## Acesso (login, cadastro, teste grátis)
 

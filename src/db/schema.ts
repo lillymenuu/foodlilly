@@ -954,3 +954,39 @@ export const estoqueMovimentos = pgTable(
     index("estoque_movimentos_negocio_data_idx").on(t.negocioId, t.data),
   ],
 );
+
+/**
+ * Lista de compras em andamento (uma por negócio). A sugestão (o que está abaixo do ponto
+ * de pedido) é calculada na hora; aqui ficam só as escolhas do cliente:
+ * - linha com `insumo_id`: marcado como comprado, quantidade ajustada (em embalagens),
+ *   tirado da lista (`removido`) ou incluído sem precisar (`incluido`);
+ * - linha só com `nome`: item avulso, fora do estoque (ex.: papel toalha).
+ * Concluir as compras registra as entradas no estoque e apaga as linhas concluídas.
+ */
+export const listaComprasItens = pgTable(
+  "lista_compras_itens",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    insumoId: uuid("insumo_id").references(() => insumos.id, { onDelete: "cascade" }),
+    /** Item avulso: nome e quantidade livre ("2 rolos"). */
+    nome: text(),
+    detalhe: text(),
+    /** Insumo: quantidade de embalagens escolhida (nulo = a sugerida). */
+    embalagens: numeric({ precision: 12, scale: 3, mode: "number" }),
+    comprado: boolean().notNull().default(false),
+    removido: boolean().notNull().default(false),
+    incluido: boolean().notNull().default(false),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("lista_compras_negocio_idx").on(t.negocioId),
+    uniqueIndex("lista_compras_insumo_unico")
+      .on(t.negocioId, t.insumoId)
+      .where(sql`${t.insumoId} is not null`),
+    check("lista_compras_item_ou_nome", sql`${t.insumoId} is not null or ${t.nome} is not null`),
+  ],
+);
