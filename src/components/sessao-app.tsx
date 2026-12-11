@@ -2,8 +2,10 @@ import { redirect } from "next/navigation";
 
 import { AppSidebarAtual } from "@/components/app-sidebar";
 import { BloqueioVencido } from "@/components/bloqueio-vencido";
+import { MenuUsuarioApp } from "@/components/cabecalho-app";
 import { Badge } from "@/components/ui/badge";
 import { planoPorChave } from "@/config/planos";
+import { obterConfiguracoes } from "@/lib/configuracoes";
 import {
   acessoDo,
   obterNegocioAtual,
@@ -11,7 +13,7 @@ import {
   semAcesso,
 } from "@/lib/negocio-atual";
 
-/** Menu lateral com o usuário logado (sem sessão, vai para o login). */
+/** Menu lateral da área logada (sem sessão, vai para o login). */
 export async function SidebarSessao() {
   const sessao = await obterSessao();
   if (!sessao) redirect("/entrar");
@@ -19,15 +21,22 @@ export async function SidebarSessao() {
   const vencido = semAcesso(acessoDo(negocio).situacao);
   return (
     <>
-      <AppSidebarAtual
-        usuario={{
-          nome: sessao.user.name,
-          email: sessao.user.email,
-          negocio: negocio.nome,
-        }}
-      />
+      <AppSidebarAtual />
       {vencido && <BloqueioVencido />}
     </>
+  );
+}
+
+/** Usuário no canto do cabeçalho (o WhatsApp do suporte vem das configurações do sistema). */
+export async function UsuarioCabecalho() {
+  const sessao = await obterSessao();
+  if (!sessao) return null;
+  const config = await obterConfiguracoes();
+  return (
+    <MenuUsuarioApp
+      usuario={{ nome: sessao.user.name, email: sessao.user.email }}
+      whatsapp={config.whatsapp}
+    />
   );
 }
 

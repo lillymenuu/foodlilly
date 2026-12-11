@@ -3,16 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  ChefHat,
-  ChevronRight,
-  CreditCard,
-  LoaderCircle,
-  Lock,
-  LogOut,
-} from "lucide-react";
+import { ChefHat, ChevronRight, CreditCard, Lock } from "lucide-react";
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import {
   Sidebar,
@@ -22,7 +14,6 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -31,30 +22,19 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { encontrarRota, navegacao, type Modulo } from "@/config/navegacao";
-import { authClient } from "@/lib/auth-client";
-import { iniciais } from "@/lib/texto";
-
-/** Dados do usuário logado mostrados no rodapé do menu. */
-export type UsuarioMenu = { nome: string; email: string; negocio: string };
 
 const ativoNoMenu = "data-active:[&>svg:first-child]:text-sidebar-primary";
 
 /** Menu com o item da página atual marcado (precisa de <Suspense> no layout). */
-export function AppSidebarAtual({ usuario }: { usuario?: UsuarioMenu }) {
-  return <AppSidebar pathname={usePathname()} usuario={usuario} />;
+export function AppSidebarAtual() {
+  return <AppSidebar pathname={usePathname()} />;
 }
 
 /**
  * Sem `pathname` (versão provisória do <Suspense>, em rotas dinâmicas como
  * /ficha/[id]), mostra o menu sem item marcado.
  */
-export function AppSidebar({
-  pathname = "",
-  usuario,
-}: {
-  pathname?: string;
-  usuario?: UsuarioMenu;
-}) {
+export function AppSidebar({ pathname = "" }: { pathname?: string }) {
   const { setOpenMobile } = useSidebar();
   const rota = encontrarRota(pathname);
 
@@ -137,32 +117,6 @@ export function AppSidebar({
               <span>Assinatura</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
-          {usuario && (
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                size="lg"
-                isActive={pathname === "/perfil"}
-                tooltip="Meu perfil"
-                render={<Link href="/perfil" onClick={fecharNoCelular} />}
-                className="pr-10"
-              >
-                <Avatar className="size-8">
-                  <AvatarFallback className="bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">
-                    {iniciais(usuario.nome)}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="grid flex-1 leading-tight">
-                  <span className="truncate text-sm font-medium text-foreground">
-                    {usuario.nome}
-                  </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {usuario.negocio}
-                  </span>
-                </span>
-              </SidebarMenuButton>
-              <BotaoSair />
-            </SidebarMenuItem>
-          )}
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
@@ -248,26 +202,5 @@ function ModuloComSubmenu({
         </CollapsibleContent>
       </Collapsible>
     </SidebarMenuItem>
-  );
-}
-
-function BotaoSair() {
-  const [saindo, setSaindo] = useState(false);
-  return (
-    <SidebarMenuAction
-      className="top-3! size-6"
-      aria-label="Sair"
-      title="Sair"
-      disabled={saindo}
-      onClick={async () => {
-        setSaindo(true);
-        await authClient.signOut().catch(() => undefined);
-        // Recarrega a página inteira: zera o estado guardado pelo Next (o botão
-        // girando voltava no próximo login) e as telas do usuário anterior.
-        window.location.replace("/entrar");
-      }}
-    >
-      {saindo ? <LoaderCircle className="animate-spin" /> : <LogOut />}
-    </SidebarMenuAction>
   );
 }

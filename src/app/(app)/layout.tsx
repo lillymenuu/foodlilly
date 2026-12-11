@@ -2,7 +2,12 @@ import { Suspense } from "react";
 
 import { AppBreadcrumb } from "@/components/app-breadcrumb";
 import { AppSidebar } from "@/components/app-sidebar";
-import { SeloAcesso, SidebarSessao } from "@/components/sessao-app";
+import { SinoNotificacoes } from "@/components/cabecalho-app";
+import {
+  SeloAcesso,
+  SidebarSessao,
+  UsuarioCabecalho,
+} from "@/components/sessao-app";
 import {
   SidebarInset,
   SidebarProvider,
@@ -21,17 +26,25 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
       {/* @container: telas largas (ex.: Dashboard) usam 100cqw para ocupar a área toda */}
       <SidebarInset className="@container min-w-0">
-        <header className="sticky top-0 z-10 flex h-16 items-center gap-3 bg-card/90 px-4 backdrop-blur md:px-6">
-          <SidebarTrigger className="-ml-1" />
-          <span className="h-5 w-px bg-border" aria-hidden />
+        <header className="sticky top-0 z-10 flex h-18 items-center gap-3 bg-card/90 px-4 backdrop-blur md:px-6">
+          <SidebarTrigger
+            variant="outline"
+            className="size-11 shrink-0 rounded-lg text-muted-foreground hover:text-foreground [&_svg]:size-5"
+          />
           <Suspense fallback={<span className="flex-1" />}>
             <AppBreadcrumb />
           </Suspense>
-          <span className="ml-auto hidden shrink-0 sm:inline-flex">
-            <Suspense>
-              <SeloAcesso />
+          <div className="ml-auto flex shrink-0 items-center gap-3">
+            <span className="hidden lg:inline-flex">
+              <Suspense>
+                <SeloAcesso />
+              </Suspense>
+            </span>
+            <SinoNotificacoes />
+            <Suspense fallback={<span className="size-11 rounded-full bg-muted" />}>
+              <UsuarioCabecalho />
             </Suspense>
-          </span>
+          </div>
         </header>
         <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 md:p-6">
           {children}
