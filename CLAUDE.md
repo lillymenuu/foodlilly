@@ -243,13 +243,13 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 - **Sair** (cliente e painel) usa `window.location.replace(...)`, não `router.replace`: a página inteira recarrega, senão o estado guardado pelo Next (botão girando) e as telas do usuário anterior continuam na memória.
 - Modal dentro de modal: o Base UI não desenha o fundo do modal aninhado; o `DialogOverlay` (`src/components/ui/dialog.tsx`) usa `forceRender` para desfocar e escurecer também o modal de trás.
 - Funções de um arquivo `"use client"` não podem ser chamadas no servidor (ex.: `destinoSeguro` fica em `src/lib/destino.ts`).
-- **Banco**: PostgreSQL 18 no **Neon**, projeto `dblillyfood` (banco `neondb`), criado pela integração Vercel ↔ Neon e conectado ao projeto `foodlilly` na Vercel. Acesso pela variável `DATABASE_URL` (connection string *pooled*). A integração também cria `DATABASE_URL_UNPOOLED` (conexão direta, útil para migrations).
+- **Banco**: PostgreSQL 18 no **Neon**, em **São Paulo** (`aws-sa-east-1`), conectado ao projeto `foodlilly` na Vercel (banco `neondb`). As funções da Vercel também rodam em São Paulo (`vercel.json`, região `gru1`): servidor e banco precisam ficar na mesma região. Até dez/2026 o banco era o `dblillyfood`, nos EUA (`us-east-1`), mantido por um tempo como cópia de segurança. Acesso pela variável `DATABASE_URL` (connection string *pooled*). A integração também cria `DATABASE_URL_UNPOOLED` (conexão direta, útil para migrations).
 - **ORM**: **Drizzle** com o driver `@neondatabase/serverless` (modo HTTP, `drizzle-orm/neon-http`)
   - Conexão em `src/db/index.ts` (importa `server-only`, nunca usar em Client Components); tabelas em `src/db/schema.ts`
   - Migrations em `drizzle/` (versionadas no Git): alterar o schema → `npm run db:generate` → revisar o SQL → `npm run db:migrate`
   - `npm run db:studio` abre um navegador visual do banco
   - O modo HTTP não suporta transações interativas (`db.transaction`). Se precisar (ex.: webhook do Pix), usar `db.batch([...])` ou trocar para `drizzle-orm/neon-serverless` (WebSocket)
-- **Hospedagem**: Vercel, com deploy automático a cada push na `main`. Domínio próprio será comprado depois.
+- **Hospedagem**: Vercel, com deploy automático a cada push na `main`. Funções em `gru1` (São Paulo). Domínio próprio será comprado depois.
 - **Repositório**: github.com/lillymenuu/foodlilly
 
 ## Pagamentos: Pix via Mercado Pago
