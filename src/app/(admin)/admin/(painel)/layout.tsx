@@ -35,7 +35,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
         <MenuAdminAtual />
       </Suspense>
       <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b bg-card/90 px-4 backdrop-blur md:px-6">
+        <header className="sticky top-0 z-10 flex h-16 items-center gap-3 bg-card/90 px-4 backdrop-blur md:px-6">
           <SidebarTrigger className="-ml-1" />
           <span className="h-5 w-px bg-border" aria-hidden />
           <Suspense fallback={<span className="flex-1" />}>
