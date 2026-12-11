@@ -23,7 +23,7 @@ import {
   GraficoCadastros,
   GraficoEvolucao,
 } from "@/app/(admin)/admin/_componentes/graficos-admin";
-import { Indicador } from "@/app/(admin)/admin/_componentes/indicador";
+import { Indicador } from "@/components/indicador";
 import { CardRegioes } from "@/app/(admin)/admin/_componentes/card-regioes";
 import { SeloSituacao } from "@/app/(admin)/admin/_componentes/selo-situacao";
 import { carregarClientes } from "@/app/(admin)/admin/dados";

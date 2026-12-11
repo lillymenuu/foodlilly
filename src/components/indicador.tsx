@@ -18,14 +18,14 @@ export function Indicador({
 }) {
   const sobe = (variacao ?? 0) >= 0;
   return (
-    <article className="flex flex-col rounded-2xl border bg-card p-5 md:p-6">
-      <span className="flex size-12 items-center justify-center rounded-xl bg-muted text-foreground">
-        <Icone className="size-6" strokeWidth={1.75} />
+    <article className="flex flex-col min-w-0 rounded-2xl border bg-card p-4 sm:p-5 md:p-6">
+      <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-foreground sm:size-12">
+        <Icone className="size-5 sm:size-6" strokeWidth={1.75} />
       </span>
-      <div className="mt-5 flex flex-wrap items-end justify-between gap-2">
+      <div className="mt-4 flex flex-wrap sm:mt-5 items-end justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm text-muted-foreground">{rotulo}</p>
-          <p className="mt-2 truncate text-2xl font-bold tabular-nums">{valor}</p>
+          <p className="mt-1.5 truncate text-lg font-bold tabular-nums sm:mt-2 sm:text-2xl">{valor}</p>
         </div>
         {variacao !== undefined && variacao !== null && (
           <span
