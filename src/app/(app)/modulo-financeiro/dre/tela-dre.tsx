@@ -1,11 +1,8 @@
 "use client";
 
-import { Fragment, useMemo, useState, useTransition } from "react";
+import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
 import {
-  ArrowDown,
-  ArrowUp,
   ChartNoAxesColumn,
   ChevronRight,
   CircleAlert,
@@ -13,7 +10,6 @@ import {
   HeartPulse,
   Landmark,
   LayoutDashboard,
-  LoaderCircle,
   Percent,
   Plus,
   Scale,
@@ -23,14 +19,14 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 
-import { CampoData } from "@/components/campo-data";
 import { SelectNativo } from "@/components/cadastro/select-nativo";
 import { Abas } from "@/components/graficos-base";
-import { notificar } from "@/components/notificacoes";
 import { NumeroAnimado } from "@/components/numero-animado";
 import { Button } from "@/components/ui/button";
 import { formatarMoeda, formatarPercentual } from "@/lib/numero-br";
 
+import { Variacao } from "../_comum/pecas";
+import { PainelPeriodo, useFiltros, type FiltrosFinanceiro } from "../_comum/periodo";
 import { principalPorChave } from "../contas/catalogo-categorias";
 import type { ContaOpcao } from "../gastos-recebimentos/tipos";
 import {
@@ -43,26 +39,16 @@ import {
   type Dre,
   type LancamentoDre,
   type Nivel,
-  type Regime,
 } from "./calculo";
 import { CORES_CASCATA, Cascata, passosDaCascata } from "./cascata";
 
 type Props = {
   contas: ContaOpcao[];
-  conta: string | null;
-  periodo: { inicio: string; fim: string };
-  anterior: { inicio: string; fim: string };
-  regime: Regime;
-  hoje: string;
+  filtros: FiltrosFinanceiro;
   lancamentos: LancamentoDre[];
   lancamentosAnteriores: LancamentoDre[];
 };
 
-const dataBr = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
-const ultimoDia = (d: string) =>
-  new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 0)).toISOString().slice(0, 10);
-const somarMeses = (d: string, n: number) =>
-  new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1 + n, 1)).toISOString().slice(0, 10);
 const pct = (f: number | null) => (f === null ? "–" : formatarPercentual(f));
 
 const NIVEIS: Record<Nivel, { rotulo: string; selo: string; texto: string; barra: string }> = {
@@ -77,44 +63,17 @@ const NIVEIS: Record<Nivel, { rotulo: string; selo: string; texto: string; barra
 };
 
 export function TelaDre(p: Props) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const [carregando, start] = useTransition();
-  const [datas, setDatas] = useState(p.periodo);
+  const f = p.filtros;
+  const { navegar, carregando } = useFiltros(f);
   const [aba, setAba] = useState<"geral" | "detalhado">("geral");
-  // Período novo vindo do servidor: os campos de data acompanham.
-  const [ultimoPeriodo, setUltimoPeriodo] = useState(p.periodo);
-  if (ultimoPeriodo !== p.periodo) {
-    setUltimoPeriodo(p.periodo);
-    setDatas(p.periodo);
-  }
 
-  function navegar(muda: { inicio?: string; fim?: string; conta?: string | null; regime?: Regime }) {
-    const q = new URLSearchParams();
-    q.set("inicio", muda.inicio ?? p.periodo.inicio);
-    q.set("fim", muda.fim ?? p.periodo.fim);
-    const conta = muda.conta === undefined ? p.conta : muda.conta;
-    if (conta) q.set("conta", conta);
-    if ((muda.regime ?? p.regime) === "competencia") q.set("regime", "competencia");
-    start(() => router.replace(`${pathname}?${q}`, { scroll: false }));
-  }
-
-  const mesAtual = `${p.hoje.slice(0, 7)}-01`;
-  const atalhos = [
-    { rotulo: "Mês atual", inicio: mesAtual, fim: ultimoDia(mesAtual) },
-    { rotulo: "Mês passado", inicio: somarMeses(mesAtual, -1), fim: ultimoDia(somarMeses(mesAtual, -1)) },
-    { rotulo: "Últimos 3 meses", inicio: somarMeses(mesAtual, -2), fim: ultimoDia(mesAtual) },
-    { rotulo: "Últimos 6 meses", inicio: somarMeses(mesAtual, -5), fim: ultimoDia(mesAtual) },
-    { rotulo: "Este ano", inicio: `${p.hoje.slice(0, 4)}-01-01`, fim: `${p.hoje.slice(0, 4)}-12-31` },
-  ];
-
-  const doRegime = useMemo(() => filtrarRegime(p.lancamentos, p.regime), [p.lancamentos, p.regime]);
+  const doRegime = useMemo(() => filtrarRegime(p.lancamentos, f.regime), [p.lancamentos, f.regime]);
   const dre = useMemo(() => montarDre(doRegime), [doRegime]);
   const ant = useMemo(
-    () => montarDre(filtrarRegime(p.lancamentosAnteriores, p.regime)),
-    [p.lancamentosAnteriores, p.regime],
+    () => montarDre(filtrarRegime(p.lancamentosAnteriores, f.regime)),
+    [p.lancamentosAnteriores, f.regime],
   );
-  const pendentes = p.regime === "caixa" ? p.lancamentos.length - doRegime.length : 0;
+  const pendentes = f.regime === "caixa" ? p.lancamentos.length - doRegime.length : 0;
 
   if (p.contas.length === 0) {
     return (
@@ -158,7 +117,7 @@ export function TelaDre(p: Props) {
           </label>
           <SelectNativo
             id="dre-conta"
-            value={p.conta ?? ""}
+            value={f.conta ?? ""}
             onChange={(e) => navegar({ conta: e.target.value || null })}
             className="bg-white text-foreground"
           >
@@ -173,65 +132,7 @@ export function TelaDre(p: Props) {
         </div>
       </section>
 
-      {/* Período e regime */}
-      <section className="flex flex-col gap-4 rounded-2xl bg-card p-4 ring-1 ring-foreground/10 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5">
-            {atalhos.map((a) => {
-              const ativo = a.inicio === p.periodo.inicio && a.fim === p.periodo.fim;
-              return (
-                <button
-                  key={a.rotulo}
-                  type="button"
-                  aria-pressed={ativo}
-                  onClick={() => navegar({ inicio: a.inicio, fim: a.fim })}
-                  className={cn(
-                    "rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                    ativo
-                      ? "bg-primary text-primary-foreground ring-primary"
-                      : "bg-card ring-foreground/10 hover:ring-foreground/30",
-                  )}
-                >
-                  {a.rotulo}
-                </button>
-              );
-            })}
-          </div>
-          <Abas
-            rotulo="O que entra na DRE"
-            opcoes={{ caixa: "Só pagos", competencia: "Pagos e a pagar" }}
-            valor={p.regime}
-            onValor={(regime) => navegar({ regime })}
-          />
-        </div>
-        <form
-          className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (datas.inicio && datas.fim && datas.inicio <= datas.fim) navegar(datas);
-            else notificar.erro("Período inválido", "A data de início deve ser antes da data de fim.");
-          }}
-        >
-          <label className="flex flex-col gap-1 text-xs font-medium">
-            Data de início
-            <CampoData value={datas.inicio} onChange={(e) => setDatas((d) => ({ ...d, inicio: e.target.value }))} />
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-medium">
-            Data de fim
-            <CampoData value={datas.fim} onChange={(e) => setDatas((d) => ({ ...d, fim: e.target.value }))} />
-          </label>
-          <Button type="submit" variant="outline" className="h-10">
-            Filtrar
-          </Button>
-        </form>
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          {carregando && <LoaderCircle className="size-3.5 animate-spin" />}
-          {p.regime === "caixa"
-            ? "Considera só o que já foi pago ou recebido."
-            : "Considera tudo pela data do lançamento, pago ou a pagar."}{" "}
-          Comparação com {dataBr(p.anterior.inicio)} a {dataBr(p.anterior.fim)}.
-        </p>
-      </section>
+      <PainelPeriodo filtros={f} navegar={navegar} carregando={carregando} />
 
       {/* Abas */}
       <div role="tablist" aria-label="Visualização" className="grid grid-cols-2 gap-3">
@@ -313,28 +214,6 @@ function SemLancamentos({ pendentes, onCompetencia }: { pendentes: number; onCom
         </Button>
       </div>
     </section>
-  );
-}
-
-// ------------------------------------------------------------------ Variação
-
-/** Variação em relação ao período anterior; `melhorMaior` decide a cor (custos sobem = ruim). */
-function Variacao({ atual, anterior, melhorMaior = true }: { atual: number; anterior: number; melhorMaior?: boolean }) {
-  if (anterior === 0) return null;
-  const v = (atual - anterior) / Math.abs(anterior);
-  if (!Number.isFinite(v) || Math.abs(v) < 0.0005) return null;
-  const bom = melhorMaior ? v > 0 : v < 0;
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
-        bom ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive",
-      )}
-      title="Em relação ao período anterior"
-    >
-      {v > 0 ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />}
-      {formatarPercentual(Math.abs(v), 1)}
-    </span>
   );
 }
 

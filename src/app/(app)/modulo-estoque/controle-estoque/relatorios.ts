@@ -130,7 +130,8 @@ export type Secao = {
   vazio: string;
 };
 export type Relatorio = {
-  tipo: TipoRelatorio;
+  /** "financeiro" = Gráficos e relatórios do Financeiro (mesmos desenhos de PDF e Excel). */
+  tipo: TipoRelatorio | "financeiro";
   titulo: string;
   subtitulo: string;
   resumo: { rotulo: string; valor: Celula; tipo: TipoColuna; tom?: Tom }[];

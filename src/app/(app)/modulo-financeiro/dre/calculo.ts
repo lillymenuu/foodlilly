@@ -1,3 +1,4 @@
+import { filtrarRegime, type LancamentoAnalise, type Regime } from "../_comum/tipos";
 import type { GrupoFinanceiro } from "../contas/catalogo-categorias";
 
 /**
@@ -6,21 +7,12 @@ import type { GrupoFinanceiro } from "../contas/catalogo-categorias";
  * Todas as porcentagens são sobre a **receita bruta** ("de cada R$ 100 vendidos").
  */
 
-export type LancamentoDre = {
-  data: string;
-  grupo: GrupoFinanceiro;
-  /** Chave da categoria principal (catálogo). */
-  chave: string | null;
-  /** Nome da categoria principal e da subcategoria. */
-  principal: string;
-  subcategoria: string;
-  pessoa: string | null;
-  valor: number;
-  pago: boolean;
-};
-
-/** Caixa = só o que foi pago/recebido; competência = pela data, pago ou a pagar. */
-export type Regime = "caixa" | "competencia";
+export type LancamentoDre = Pick<
+  LancamentoAnalise,
+  "data" | "grupo" | "chave" | "principal" | "subcategoria" | "pessoa" | "valor" | "pago"
+>;
+export type { Regime };
+export { filtrarRegime };
 
 /** Linhas da DRE (as principais do catálogo de cada uma). */
 export const LINHAS = {
@@ -83,10 +75,6 @@ export type Dre = {
 };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
-
-export function filtrarRegime(lancs: LancamentoDre[], regime: Regime) {
-  return regime === "caixa" ? lancs.filter((l) => l.pago) : lancs;
-}
 
 export function montarDre(lancs: LancamentoDre[]): Dre {
   const linhas = new Map<string, Linha & { subs: Map<string, number> }>();
