@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
-import { CreditCard, LoaderCircle, Repeat, X } from "lucide-react";
+import { useRef, useState, useTransition } from "react";
+import { Check, CreditCard, LoaderCircle, Repeat, Truck, X } from "lucide-react";
 import { cn } from "cn";
 
 import { Aviso } from "@/components/formulario";
@@ -118,7 +118,6 @@ export function ModalLancamento({
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erroGeral, setErroGeral] = useState<string>();
   const [salvando, start] = useTransition();
-  const listaId = useId();
 
   const info = GRUPOS[grupo];
   const entrada = ehEntrada(grupo);
@@ -449,20 +448,12 @@ export function ModalLancamento({
                 }
                 erro={erros.pessoa}
               >
-                <Input
+                <CampoFornecedor
                   id="l-pessoa"
-                  list={listaId}
-                  value={pessoa}
-                  maxLength={LIMITES_LANCAMENTO.pessoa}
-                  placeholder="Digite ou escolha um fornecedor"
-                  onChange={(e) => setPessoa(e.target.value)}
-                  className="h-10 bg-muted/60"
+                  valor={pessoa}
+                  fornecedores={fornecedores}
+                  onValor={setPessoa}
                 />
-                <datalist id={listaId}>
-                  {fornecedores.map((f) => (
-                    <option key={f.id} value={f.nome} />
-                  ))}
-                </datalist>
               </Campo>
               <Campo
                 id="l-forma"
@@ -806,6 +797,128 @@ function Campo({
         <p id={`${id}-erro`} className="text-xs text-destructive">
           {erro}
         </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Fornecedor: lista dos cadastrados ao tocar no campo, filtrada pelo que se digita.
+ * Também aceita um nome livre (quem não está cadastrado). Substitui o <datalist>, que o
+ * Chrome não abre com um clique.
+ */
+function CampoFornecedor({
+  id,
+  valor,
+  fornecedores,
+  onValor,
+}: {
+  id: string;
+  valor: string;
+  fornecedores: FornecedorOpcao[];
+  onValor: (v: string) => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const [ativo, setAtivo] = useState(-1);
+  const lista = useRef<HTMLUListElement>(null);
+  const termo = normalizar(valor);
+  const exato = fornecedores.some((f) => normalizar(f.nome) === termo);
+  // Com um cadastrado já escolhido, mostra todos (para trocar); senão filtra pelo texto.
+  const opcoes = !termo || exato ? fornecedores : fornecedores.filter((f) => normalizar(f.nome).includes(termo));
+  const listaId = `${id}-lista`;
+
+  function escolher(nome: string) {
+    onValor(nome);
+    setAberto(false);
+    setAtivo(-1);
+  }
+
+  function mover(passo: number) {
+    if (!opcoes.length) return;
+    setAberto(true);
+    const proximo = (ativo + passo + opcoes.length) % opcoes.length;
+    setAtivo(proximo);
+    lista.current?.children[proximo]?.scrollIntoView({ block: "nearest" });
+  }
+
+  return (
+    <div className="relative">
+      <Input
+        id={id}
+        role="combobox"
+        aria-expanded={aberto && opcoes.length > 0}
+        aria-controls={listaId}
+        aria-autocomplete="list"
+        aria-activedescendant={aberto && ativo >= 0 ? `${listaId}-${ativo}` : undefined}
+        autoComplete="off"
+        value={valor}
+        maxLength={LIMITES_LANCAMENTO.pessoa}
+        placeholder={fornecedores.length ? "Digite ou escolha um fornecedor" : "Digite o nome"}
+        onChange={(e) => {
+          onValor(e.target.value);
+          setAberto(true);
+          setAtivo(-1);
+        }}
+        onFocus={() => setAberto(true)}
+        onClick={() => setAberto(true)}
+        onBlur={() => setAberto(false)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            mover(1);
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            mover(-1);
+          } else if (e.key === "Enter" && aberto && ativo >= 0 && opcoes[ativo]) {
+            e.preventDefault();
+            escolher(opcoes[ativo].nome);
+          } else if (e.key === "Escape" && aberto) {
+            // Fecha só a lista, não o modal.
+            e.preventDefault();
+            e.stopPropagation();
+            setAberto(false);
+          }
+        }}
+        className="h-10 bg-muted/60"
+      />
+      {aberto && (
+        <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border bg-popover shadow-lg ring-1 ring-foreground/5">
+          {opcoes.length ? (
+            <ul ref={lista} id={listaId} role="listbox" className="max-h-52 overflow-y-auto p-1">
+              {opcoes.map((f, i) => {
+                const escolhido = normalizar(f.nome) === termo;
+                return (
+                  <li
+                    key={f.id}
+                    id={`${listaId}-${i}`}
+                    role="option"
+                    aria-selected={escolhido}
+                    // mousedown: escolhe antes do blur fechar a lista.
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      escolher(f.nome);
+                    }}
+                    onMouseEnter={() => setAtivo(i)}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm",
+                      i === ativo && "bg-muted",
+                    )}
+                  >
+                    <Truck className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate">{f.nome}</span>
+                    {escolhido && <Check className="size-4 shrink-0 text-primary" />}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="px-3 py-2.5 text-xs text-muted-foreground">
+              {fornecedores.length
+                ? "Nenhum fornecedor com esse nome. Ele fica salvo só neste lançamento."
+                : "Nenhum fornecedor cadastrado. Cadastre em Configurações financeiras > Fornecedores, ou digite o nome."}
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

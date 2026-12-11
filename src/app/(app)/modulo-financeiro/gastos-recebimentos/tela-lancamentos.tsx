@@ -333,7 +333,7 @@ export function TelaLancamentos(p: Props) {
       <div
         role="tablist"
         aria-label="Tipo de movimentação"
-        className="flex gap-2 overflow-x-auto pb-1"
+        className="flex flex-wrap gap-1.5"
       >
         {GRUPOS_FINANCEIROS.map((g) => {
           const G = GRUPOS[g];
@@ -349,7 +349,7 @@ export function TelaLancamentos(p: Props) {
                 setCategoria("");
               }}
               className={cn(
-                "flex h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold ring-1 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                "flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold ring-1 transition-colors sm:text-[13px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 ativo
                   ? "text-white shadow-md ring-transparent"
                   : "bg-card ring-foreground/10 hover:ring-foreground/25",
@@ -357,14 +357,14 @@ export function TelaLancamentos(p: Props) {
               style={ativo ? { background: G.cor } : undefined}
             >
               <G.icone
-                className="size-4"
+                className="size-3.5"
                 style={ativo ? undefined : { color: G.cor }}
               />
               {G.rotulo}
               {(contagem.get(g) ?? 0) > 0 && (
                 <span
                   className={cn(
-                    "rounded-full px-1.5 text-xs tabular-nums",
+                    "rounded-full px-1.5 text-[11px] tabular-nums",
                     ativo ? "bg-white/25" : "bg-muted text-muted-foreground",
                   )}
                 >
@@ -378,11 +378,11 @@ export function TelaLancamentos(p: Props) {
           type="button"
           disabled
           title="Em breve"
-          className="flex h-10 shrink-0 cursor-not-allowed items-center gap-2 rounded-xl bg-card px-3.5 text-sm font-semibold text-muted-foreground/60 ring-1 ring-foreground/5"
+          className="flex h-9 shrink-0 cursor-not-allowed items-center gap-1.5 rounded-lg bg-card px-2.5 text-xs font-semibold sm:text-[13px] text-muted-foreground/60 ring-1 ring-foreground/5"
         >
-          <ArrowLeftRight className="size-4" />
+          <ArrowLeftRight className="size-3.5" />
           Transferências
-          <span className="rounded bg-muted px-1.5 text-[10px] uppercase">
+          <span className="rounded bg-muted px-1 text-[9px] uppercase">
             Em breve
           </span>
         </button>
