@@ -55,7 +55,9 @@ type Filtro = "todos" | "estoque" | "repor" | "pendentes";
 
 type Modal =
   | { tipo: "cadastro"; insumoId?: string }
-  | { tipo: "entrada" | "baixa" | "transferir" | "detalhes" | "remover"; insumoId: string }
+  | { tipo: "entrada" | "baixa" | "detalhes" | "remover"; insumoId: string }
+  /** `organizar`: a transferência já começa em "Sem posição". */
+  | { tipo: "transferir"; insumoId: string; organizar?: boolean }
   | null;
 
 type Visao = "grade" | "lista";
@@ -372,6 +374,7 @@ export function TelaEstoqueInsumos({
       {modal?.tipo === "transferir" && doModalCadastrado && (
         <ModalTransferir
           item={doModalCadastrado}
+          origemInicial={modal.organizar ? null : undefined}
           posicoes={posicoes}
           onPosicaoCriada={onPosicaoCriada}
           onFechar={() => setModal(null)}
@@ -382,6 +385,7 @@ export function TelaEstoqueInsumos({
         <ModalDetalhes
           item={doModalCadastrado}
           posicoes={posicoes}
+          onOrganizar={() => setModal({ tipo: "transferir", insumoId: doModalCadastrado.insumoId, organizar: true })}
           onConfigurar={() => setModal({ tipo: "cadastro", insumoId: doModalCadastrado.insumoId })}
           onRemover={() => setModal({ tipo: "remover", insumoId: doModalCadastrado.insumoId })}
           onFechar={() => setModal(null)}

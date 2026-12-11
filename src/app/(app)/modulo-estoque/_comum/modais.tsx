@@ -8,6 +8,8 @@ import {
   CircleCheck,
   CirclePlus,
   LoaderCircle,
+  MapPin,
+  MapPinOff,
   Minus,
   Plus,
   Settings2,
@@ -1008,6 +1010,7 @@ export function ModalDetalhes({
   posicoes,
   situacao,
   semLotes = "Sem saldo. Use Repor para registrar uma entrada.",
+  onOrganizar,
   onConfigurar,
   onRemover,
   onFechar,
@@ -1018,6 +1021,8 @@ export function ModalDetalhes({
   situacao?: Situacao;
   /** Texto da lista de lotes vazia. */
   semLotes?: string;
+  /** Abre a transferência a partir de "Sem posição" (aparece se houver saldo sem posição). */
+  onOrganizar?: () => void;
   onConfigurar: () => void;
   onRemover: () => void;
   onFechar: () => void;
@@ -1026,6 +1031,7 @@ export function ModalDetalhes({
   const un = unidadeCurta(item.unidade);
   const nomePos = new Map(posicoes.map((p) => [p.id, p.nome]));
   const s = SITUACOES[situacao ?? situacaoDe(c)];
+  const semPosicao = c.lotes.filter((l) => !l.posicaoId).reduce((t, l) => t + l.quantidade, 0);
   const [movimentos, setMovimentos] = useState<MovimentoLista[] | null>(null);
 
   useEffect(() => {
@@ -1073,6 +1079,23 @@ export function ModalDetalhes({
               </div>
             ))}
           </dl>
+
+          {onOrganizar && semPosicao > 0 && (
+            <div className="flex flex-col gap-3 rounded-xl border border-highlight/40 bg-highlight-soft/60 p-4 sm:flex-row sm:items-center">
+              <MapPinOff className="size-6 shrink-0 text-highlight-strong" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">Estoque sem posição</p>
+                <p className="text-xs text-muted-foreground">
+                  {formatarQtd(semPosicao)} {un} guardados sem lugar definido. Escolha uma posição para
+                  saber onde encontrar.
+                </p>
+              </div>
+              <Button type="button" variant="highlight" onClick={onOrganizar} className="shrink-0">
+                <MapPin data-icon="inline-start" />
+                Organizar
+              </Button>
+            </div>
+          )}
 
           <section className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold">Lotes em estoque</h3>

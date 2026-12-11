@@ -47,7 +47,7 @@ Visual no estilo do **TailAdmin** (fundo cinza bem claro, cards brancos com bord
   - Módulo com subpáginas tem página central (`<ModuloHub href="/modulo" />`) com cards; `grupo` separa seções; `bloqueado: true` mostra cadeado e "Em breve", sem link nem página.
   - Subpáginas ainda vazias usam `<EmBreve href="..." />` (título e descrição vêm do config).
   - `dashboard/` (antigo Início): banner de boas-vindas + cards de "Serviços disponíveis" (3 colunas a partir de `xl`). Nome do usuário e plano ainda fixos no código.
-- **Largura:** o layout limita o conteúdo a `max-w-6xl`. Telas com a largura inteira usam `<LarguraTotal>` (`src/components/largura-total.tsx`, com `100cqw` do `@container` no `SidebarInset`), na página ou num `layout.tsx` da rota: Dashboard, central de Precificar, Dados de entrada, Custeio, Equipamentos, Insumos, Receitas, Relatórios, Simulador, Tabela nutricional, Estoque de insumos, Estoque de preparações, Estoque de produtos, Posições e todo o Financeiro.
+- **Largura:** o layout limita o conteúdo a `max-w-6xl`. Telas com a largura inteira usam `<LarguraTotal>` (`src/components/largura-total.tsx`, com `100cqw` do `@container` no `SidebarInset`), na página ou num `layout.tsx` da rota: Dashboard, central de Precificar, Dados de entrada, Custeio, Equipamentos, Insumos, Receitas, Relatórios, Simulador, Tabela nutricional, Estoque de insumos, Estoque de preparações, Estoque de produtos, Posições, Transferências e todo o Financeiro.
 - Menu: só um módulo aberto por vez; no celular, escolher uma subpágina fecha a gaveta. Largura de 15rem (`SIDEBAR_WIDTH`), submenu sem recuo à direita: o maior nome ("Simulador de promoções") cabe inteiro; nome novo maior que ele precisa ser conferido.
 - Menu recolhido no estilo TailAdmin (em `ui/sidebar.tsx`, vale para cliente e painel): 90 px de largura, ícones de 24 px em quadrados de 48 px centralizados, nome do grupo vira "•••" e só o primeiro elemento do botão (ícone ou avatar) aparece.
 - Inspiração das funcionalidades: menu da referência. Nomes de marca dela não são usados (ex.: "Deu Check" virou "Checklists").
@@ -143,7 +143,7 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 - Operações em `operacoes.ts` (recebem o `negocioId`; testáveis fora do Next) e `actions.ts` só as embrulha com a sessão e o `refresh()`. Baixa automática por FIFO (data de entrada); manual escolhe o lote. Transferência move o lote inteiro ou divide em um lote novo no destino. Ajuste de entrada entra pelo custo médio (sem saldo, pelo preço do insumo). Compra **não** altera o preço do insumo no Precificar.
 - Tela: grade de até 5 colunas (a partir de `xl`), com **paginação de 20 itens** (grade e lista; busca, filtro e ordem voltam à página 1) e cards compactos (selo da situação, número grande, nível com Mín/Ped, valor, Repor/Baixa/Transferir, Ver detalhes) ou lista (lembrada no navegador), filtros Todos/No estoque/Para repor/Pendentes, aviso de lote vencido ou vencendo em 7 dias. Detalhes: lotes, últimas 50 movimentações, Configurar e Remover do estoque.
 - **Código compartilhado** do estoque em `modulo-estoque/_comum/` (tipos, operações, actions, campos, modais, `pecas.tsx` e `dados.ts` com `carregarCadastros(negocioId, "insumo" | "ficha")`). `estoque_itens` aponta para **um** de `insumo_id` ou `ficha_id` (check `num_nonnulls = 1`).
-- Pendentes: multi-seleção, páginas Responsáveis/Transferências/Relatório/Lista de compras/Etiquetas, foto nos cards de produto.
+- Pendentes: multi-seleção, páginas Responsáveis/Relatório/Lista de compras/Etiquetas, foto nos cards de produto.
 
 ## Estoque de preparações e de produtos (`modulo-estoque/preparacoes/` e `/produtos/`)
 
@@ -162,6 +162,13 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 - Banner com busca, ordem, **Relatório** (planilha Excel por posição, `relatorio.ts`, exceljs carregado só ao clicar) e Novo; selos de posições, itens em estoque, organizados e sem posição. Aviso "Itens sem posição" abre um modal com abas Insumos | Produtos | Preparações e "Organizar" (o `ModalTransferir` já com a origem "Sem posição").
 - Card: nome, nº de itens, editar/excluir, valor guardado e barra da composição por estoque (cores `--serie-1..3` na ordem fixa Insumos, Produtos, Preparações, com legenda e texto). "Ver itens" lista o que há na posição, com "Mover".
 - Renomear (nome único por negócio) e excluir (`renomearPosicaoOp`, `excluirPosicaoOp`): excluir **não apaga itens**, os lotes e a posição padrão ficam sem posição (FK `set null`).
+- **Organizar sem trocar de tela:** o "Ver detalhes" dos três estoques (`ModalDetalhes` com `onOrganizar`) mostra o bloco "Estoque sem posição" quando há lote sem posição; "Organizar" abre o `ModalTransferir` com `origemInicial={null}`.
+
+## Transferências do estoque (`modulo-estoque/transferencias/`)
+
+- Histórico dos movimentos `transferencia` dos três estoques (`carregarTransferencias`, últimos 1000), agrupando as linhas do mesmo item, momento, origem e destino (uma transferência que pegou vários lotes vira uma só, com quantidade e valor somados). Responsáveis pelos nomes de `funcionarios`.
+- Banner com filtros de tipo, origem e destino (incluindo "Sem posição"), busca, ordem e Novo; selos com total, posições e data da última. Lista paginada de 20 com origem → destino, quantidade, valor e data (horário de Brasília).
+- "Nova transferência" (modal): escolhe o tipo (Insumo, Produto, Preparação, com a contagem de itens com saldo), busca o item e segue para o `ModalTransferir`. Item com saldo sem posição mostra o aviso e o botão "Organizar" (origem "Sem posição"), **em modal**, sem ir para outra tela; fechar o `ModalTransferir` volta à escolha.
 
 ## Acesso (login, cadastro, teste grátis)
 

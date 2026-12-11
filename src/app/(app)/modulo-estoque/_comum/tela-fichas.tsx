@@ -118,6 +118,8 @@ type Modal =
   | {
       tipo: "producao" | "consumir" | "transferir" | "detalhes" | "configurar" | "remover";
       fichaId: string;
+      /** Transferência que já começa em "Sem posição". */
+      organizar?: boolean;
     }
   | { tipo: "produzido"; fichaId: string; resumo: ResumoProducao }
   | null;
@@ -453,6 +455,7 @@ export function TelaEstoqueFichas({
       {modal?.tipo === "transferir" && itemModal && (
         <ModalTransferir
           item={itemModal}
+          origemInicial={modal.organizar ? null : undefined}
           posicoes={posicoes}
           onPosicaoCriada={onPosicaoCriada}
           onFechar={() => setModal(null)}
@@ -465,6 +468,7 @@ export function TelaEstoqueFichas({
           posicoes={posicoes}
           situacao={situacao(doModalComEstoque)}
           semLotes="Sem saldo. Use Produzir para registrar uma produção."
+          onOrganizar={() => setModal({ tipo: "transferir", fichaId: doModalComEstoque.fichaId, organizar: true })}
           onConfigurar={() => setModal({ tipo: "configurar", fichaId: doModalComEstoque.fichaId })}
           onRemover={() => setModal({ tipo: "remover", fichaId: doModalComEstoque.fichaId })}
           onFechar={() => setModal(null)}
