@@ -17,6 +17,7 @@ import {
   situacaoFicha,
   type CadastroEstoque,
   type Situacao,
+  type TipoMovimento,
   type Unidade,
 } from "../_comum/tipos";
 import type { Origem } from "../posicoes/tipos";
@@ -43,9 +44,25 @@ export type ItemControle = {
   unidade: Unidade;
   /** Insumo de categoria de sistema (embalagem): fora do CMV. */
   embalagem: boolean;
+  /** Custo de 1 unidade sem saldo: preço do insumo no Precificar ou custo da última produção. */
+  custoReferencia: number;
   cadastro: CadastroEstoque;
   /** Saídas dos últimos 12 meses. */
   saidas: SaidaDia[];
+};
+
+/** Movimento de estoque para os relatórios por período. */
+export type MovimentoRelatorio = {
+  itemId: string;
+  tipo: TipoMovimento;
+  quantidade: number;
+  custoUnitario: number;
+  data: string;
+  lote: string | null;
+  origemId: string | null;
+  destinoId: string | null;
+  responsaveis: string[];
+  observacao: string | null;
 };
 
 export type ClasseAbc = "A" | "B" | "C";

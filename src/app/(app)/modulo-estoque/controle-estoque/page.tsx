@@ -21,6 +21,6 @@ export default function Page() {
 async function Conteudo() {
   await connection(); // dados do negócio: sempre lidos na hora
   const negocioId = await obterNegocioAtualId();
-  const itens = await carregarControle(negocioId);
-  return <TelaControle itens={itens} />;
+  const dados = await carregarControle(negocioId);
+  return <TelaControle {...dados} />;
 }

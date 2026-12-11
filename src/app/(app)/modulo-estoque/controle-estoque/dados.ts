@@ -1,26 +1,71 @@
 import "server-only";
 
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
   categoriasFicha,
   categoriasInsumo,
   estoqueMovimentos,
+  estoqueLotes,
   fichas,
   insumos,
+  negocios,
 } from "@/db/schema";
 
-import { carregarCadastros, diasAtras } from "../_comum/dados";
+import { carregarCadastros, diasAtras, listarApoio } from "../_comum/dados";
+import type { Posicao, Responsavel } from "../_comum/tipos";
 
-import { SAIDAS_CONSUMO, type ItemControle, type SaidaDia, type TipoSaida } from "./tipos";
+import {
+  SAIDAS_CONSUMO,
+  type ItemControle,
+  type MovimentoRelatorio,
+  type SaidaDia,
+  type TipoSaida,
+} from "./tipos";
+
+export type DadosControle = {
+  itens: ItemControle[];
+  posicoes: Posicao[];
+  responsaveis: Responsavel[];
+  negocio: string;
+};
+
+/** Teto de linhas de um relatório por período (proteção; um negócio pequeno fica bem abaixo). */
+export const MAXIMO_MOVIMENTOS = 20_000;
+
+/** Movimentos do negócio da data `inicio` até hoje (o inventário desfaz os posteriores ao fim). */
+export async function carregarMovimentosDesde(
+  negocioId: string,
+  inicio: string,
+): Promise<MovimentoRelatorio[]> {
+  const linhas = await db
+    .select({
+      itemId: estoqueMovimentos.itemId,
+      tipo: estoqueMovimentos.tipo,
+      quantidade: estoqueMovimentos.quantidade,
+      custoUnitario: estoqueMovimentos.custoUnitario,
+      data: estoqueMovimentos.data,
+      lote: estoqueLotes.lote,
+      origemId: estoqueMovimentos.posicaoOrigemId,
+      destinoId: estoqueMovimentos.posicaoDestinoId,
+      responsaveis: estoqueMovimentos.responsaveis,
+      observacao: estoqueMovimentos.observacao,
+    })
+    .from(estoqueMovimentos)
+    .leftJoin(estoqueLotes, eq(estoqueLotes.id, estoqueMovimentos.loteId))
+    .where(and(eq(estoqueMovimentos.negocioId, negocioId), gte(estoqueMovimentos.data, inicio)))
+    .orderBy(asc(estoqueMovimentos.data), asc(estoqueMovimentos.criadoEm))
+    .limit(MAXIMO_MOVIMENTOS);
+  return linhas;
+}
 
 /**
  * Itens com cadastro nos três estoques (com ou sem saldo), cada um com as saídas
  * dos últimos 12 meses somadas por dia e tipo.
  */
-export async function carregarControle(negocioId: string): Promise<ItemControle[]> {
-  const [deInsumos, deFichas, listaInsumos, listaFichas, saidas] = await Promise.all([
+export async function carregarControle(negocioId: string): Promise<DadosControle> {
+  const [deInsumos, deFichas, listaInsumos, listaFichas, saidas, producoes, apoio, [negocio]] = await Promise.all([
     carregarCadastros(negocioId, "insumo"),
     carregarCadastros(negocioId, "ficha"),
     db
@@ -30,6 +75,8 @@ export async function carregarControle(negocioId: string): Promise<ItemControle[
         unidade: insumos.unidade,
         categoria: categoriasInsumo.nome,
         embalagem: categoriasInsumo.sistema,
+        custo: insumos.custo,
+        volume: insumos.volume,
       })
       .from(insumos)
       .innerJoin(categoriasInsumo, eq(categoriasInsumo.id, insumos.categoriaId))
@@ -56,7 +103,19 @@ export async function carregarControle(negocioId: string): Promise<ItemControle[
         ),
       )
       .groupBy(estoqueMovimentos.itemId, estoqueMovimentos.data, estoqueMovimentos.tipo),
+    // Custo da última produção de cada ficha (referência da lista de compras sem saldo).
+    db
+      .selectDistinctOn([estoqueMovimentos.itemId], {
+        itemId: estoqueMovimentos.itemId,
+        custo: estoqueMovimentos.custoUnitario,
+      })
+      .from(estoqueMovimentos)
+      .where(and(eq(estoqueMovimentos.negocioId, negocioId), eq(estoqueMovimentos.tipo, "producao")))
+      .orderBy(estoqueMovimentos.itemId, desc(estoqueMovimentos.criadoEm)),
+    listarApoio(negocioId),
+    db.select({ nome: negocios.nome }).from(negocios).where(eq(negocios.id, negocioId)),
   ]);
+  const ultimaProducao = new Map(producoes.map((p) => [p.itemId, p.custo]));
 
   const saidasPorItem = new Map<string, SaidaDia[]>();
   for (const s of saidas) {
@@ -81,6 +140,7 @@ export async function carregarControle(negocioId: string): Promise<ItemControle[
       categoria: i.categoria,
       unidade: i.unidade,
       embalagem: i.embalagem,
+      custoReferencia: i.volume > 0 ? i.custo / i.volume : 0,
       cadastro: c,
       saidas: saidasPorItem.get(c.itemId) ?? [],
     });
@@ -95,9 +155,10 @@ export async function carregarControle(negocioId: string): Promise<ItemControle[
       categoria: f.categoria ?? "Sem categoria",
       unidade: "unidade",
       embalagem: false,
+      custoReferencia: ultimaProducao.get(c.itemId) ?? 0,
       cadastro: c,
       saidas: saidasPorItem.get(c.itemId) ?? [],
     });
   }
-  return itens;
+  return { itens, ...apoio, negocio: negocio?.nome ?? "" };
 }

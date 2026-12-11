@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useState, useTransition } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -13,7 +13,6 @@ import {
   Download,
   Flame,
   Layers,
-  LoaderCircle,
   Package,
   PackageX,
   ShoppingBag,
@@ -25,16 +24,24 @@ import {
 import { cn } from "cn";
 
 import { ModalCabecalho } from "@/components/modal-cabecalho";
-import { notificar } from "@/components/notificacoes";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { formatarMoeda, formatarPercentual } from "@/lib/numero-br";
 import { plural } from "@/lib/texto";
 
 import { Paginacao, POR_PAGINA } from "../_comum/pecas";
-import { dataBr, formatarQtd, SITUACOES, unidadeCurta, type Unidade } from "../_comum/tipos";
+import {
+  dataBr,
+  formatarQtd,
+  SITUACOES,
+  unidadeCurta,
+  type Posicao,
+  type Responsavel,
+  type Unidade,
+} from "../_comum/tipos";
 import { ORIGENS, type Origem } from "../posicoes/tipos";
 
+import { ModalRelatorio } from "./modal-relatorio";
 import {
   calcularControle,
   CLASSES_ABC,
@@ -50,15 +57,24 @@ const ICONE: Record<Origem, LucideIcon> = { insumo: Package, produto: ShoppingBa
 const qtd = (n: number, u: Unidade) => `${formatarQtd(n)} ${unidadeCurta(u)}`;
 const vezes = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}×`;
 
-export function TelaControle({ itens }: { itens: ItemControle[] }) {
+export function TelaControle({
+  itens,
+  posicoes,
+  responsaveis,
+  negocio,
+}: {
+  itens: ItemControle[];
+  posicoes: Posicao[];
+  responsaveis: Responsavel[];
+  negocio: string;
+}) {
   const [origem, setOrigemEstado] = useState<Origem>("insumo");
   const [dias, setDiasEstado] = useState<DiasPeriodo>(30);
   const [pagina, setPagina] = useState(1);
-  const [alertas, setAlertas] = useState(false);
-  const [baixando, iniciarBaixa] = useTransition();
+  const [modal, setModal] = useState<"alertas" | "relatorio" | null>(null);
 
   // A página fica escondida (Activity) ao navegar: o modal fecha junto.
-  useLayoutEffect(() => () => setAlertas(false), []);
+  useLayoutEffect(() => () => setModal(null), []);
 
   const doEstoque = useMemo(() => itens.filter((i) => i.origem === origem), [itens, origem]);
   const controle = useMemo(() => calcularControle(doEstoque, dias), [doEstoque, dias]);
@@ -72,17 +88,6 @@ export function TelaControle({ itens }: { itens: ItemControle[] }) {
   function setDias(d: DiasPeriodo) {
     setDiasEstado(d);
     setPagina(1);
-  }
-
-  function baixarRelatorio() {
-    iniciarBaixa(async () => {
-      try {
-        const { baixarRelatorioControle } = await import("./relatorio");
-        await baixarRelatorioControle(controle, origem, periodo);
-      } catch {
-        notificar.erro("Não foi possível gerar o relatório", "Tente novamente.");
-      }
-    });
   }
 
   return (
@@ -104,14 +109,10 @@ export function TelaControle({ itens }: { itens: ItemControle[] }) {
             variant="highlight"
             size="lg"
             className="h-11 shrink-0"
-            onClick={baixarRelatorio}
-            disabled={baixando || !doEstoque.length}
+            onClick={() => setModal("relatorio")}
+            disabled={!itens.length}
           >
-            {baixando ? (
-              <LoaderCircle className="animate-spin" data-icon="inline-start" />
-            ) : (
-              <Download data-icon="inline-start" />
-            )}
+            <Download data-icon="inline-start" />
             Baixar relatório
           </Button>
         </div>
@@ -155,7 +156,7 @@ export function TelaControle({ itens }: { itens: ItemControle[] }) {
         </section>
       ) : (
         <>
-          <CardAtencao controle={controle} onVer={() => setAlertas(true)} />
+          <CardAtencao controle={controle} onVer={() => setModal("alertas")} />
 
           <div className="grid gap-4 lg:grid-cols-[1fr_17rem]">
             <DadosGerais controle={controle} origem={origem} periodo={periodo} />
@@ -168,7 +169,19 @@ export function TelaControle({ itens }: { itens: ItemControle[] }) {
         </>
       )}
 
-      {alertas && <ModalAlertas controle={controle} onFechar={() => setAlertas(false)} />}
+      {modal === "alertas" && <ModalAlertas controle={controle} onFechar={() => setModal(null)} />}
+      {modal === "relatorio" && (
+        <ModalRelatorio
+          itens={itens}
+          posicoes={posicoes}
+          responsaveis={responsaveis}
+          negocio={negocio}
+          origemTela={origem}
+          diasTela={dias}
+          rotuloPeriodoTela={periodo}
+          onFechar={() => setModal(null)}
+        />
+      )}
     </>
   );
 }
