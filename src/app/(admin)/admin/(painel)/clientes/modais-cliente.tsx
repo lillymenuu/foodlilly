@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 
+import { CampoData } from "@/components/campo-data";
 import { CampoModal } from "@/components/cadastro";
 import { Aviso } from "@/components/formulario";
 import { ModalCabecalho } from "@/components/modal-cabecalho";
@@ -233,9 +234,8 @@ export function ModalPagamento({
             </div>
 
             <CampoModal id="pg-data" rotulo="Data do pagamento" descricao="A data que aparece no comprovante.">
-              <Input
+              <CampoData
                 id="pg-data"
-                type="date"
                 value={pagoEm}
                 max={hojeBR()}
                 onChange={(e) => setPagoEm(e.target.value)}

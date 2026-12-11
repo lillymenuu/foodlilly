@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
-  CalendarDays,
   ChefHat,
   CircleCheck,
   Info,
@@ -14,6 +13,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
+import { CampoData as EntradaData } from "@/components/campo-data";
 import { CampoModal, semErro } from "@/components/cadastro";
 import { ModalCabecalho } from "@/components/modal-cabecalho";
 import { Button } from "@/components/ui/button";
@@ -191,16 +191,12 @@ export function ModalProducao({
           </div>
         </CampoModal>
         <CampoModal id="producao-validade" rotulo="Validade" erro={erros.validade}>
-          <div className="relative">
-            <CalendarDays className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
+          <EntradaData
               id="producao-validade"
-              type="date"
               value={validade}
               onChange={(e) => setValidade(e.target.value)}
-              className="pl-9"
+             
             />
-          </div>
         </CampoModal>
       </div>
 

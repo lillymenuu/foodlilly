@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { Check, CreditCard, LoaderCircle, Repeat, Truck, X } from "lucide-react";
 import { cn } from "cn";
 
+import { CampoData } from "@/components/campo-data";
 import { Aviso } from "@/components/formulario";
 import { SelectNativo } from "@/components/cadastro/select-nativo";
 import { InputUnidade } from "@/components/formulario";
@@ -402,9 +403,8 @@ export function ModalLancamento({
                 obrigatorio
                 erro={erros.data}
               >
-                <Input
+                <CampoData
                   id="l-data"
-                  type="date"
                   value={data}
                   onChange={(e) => (setData(e.target.value), limpar("data"))}
                   className="h-10 bg-muted/60"

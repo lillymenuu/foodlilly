@@ -14,11 +14,11 @@ import {
   Plus,
   Settings2,
   Tag,
-  CalendarDays,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
 
+import { CampoData as EntradaData } from "@/components/campo-data";
 import { CampoModal, semErro } from "@/components/cadastro";
 import { SelectNativo } from "@/components/cadastro/select-nativo";
 import { Aviso } from "@/components/formulario";
@@ -618,16 +618,12 @@ export function ModalEntrada({
           </div>
         </CampoModal>
         <CampoModal id="entrada-validade" rotulo="Validade" erro={erros.validade}>
-          <div className="relative">
-            <CalendarDays className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
+          <EntradaData
               id="entrada-validade"
-              type="date"
               value={validade}
               onChange={(e) => setValidade(e.target.value)}
-              className="pl-9"
+             
             />
-          </div>
         </CampoModal>
       </div>
       {compra ? (

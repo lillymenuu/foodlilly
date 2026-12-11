@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 
+import { CampoData } from "@/components/campo-data";
 import { ModalExcluir } from "@/components/cadastro";
 import { SelectNativo } from "@/components/cadastro/select-nativo";
 import { notificar } from "@/components/notificacoes";
@@ -452,8 +453,7 @@ export function TelaLancamentos(p: Props) {
           >
             <label className="flex flex-col gap-1 text-xs font-medium">
               Data de início
-              <Input
-                type="date"
+              <CampoData
                 value={datas.inicio}
                 onChange={(e) =>
                   setDatas((d) => ({ ...d, inicio: e.target.value }))
@@ -463,8 +463,7 @@ export function TelaLancamentos(p: Props) {
             </label>
             <label className="flex flex-col gap-1 text-xs font-medium">
               Data de fim
-              <Input
-                type="date"
+              <CampoData
                 value={datas.fim}
                 onChange={(e) =>
                   setDatas((d) => ({ ...d, fim: e.target.value }))

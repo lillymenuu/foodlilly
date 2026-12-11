@@ -17,11 +17,11 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 
+import { CampoData } from "@/components/campo-data";
 import { ModalCabecalho } from "@/components/modal-cabecalho";
 import { notificar } from "@/components/notificacoes";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 
 import { hojeBr, type Posicao, type Responsavel } from "../_comum/tipos";
 import { ORIGENS, type Origem } from "../posicoes/tipos";
@@ -216,11 +216,11 @@ export function ModalRelatorio({
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1.5">
                   <span className={rotuloCampo}>Data inicial</span>
-                  <Input type="date" value={inicio} max={hoje} onChange={(e) => setInicio(e.target.value)} className="h-10 bg-card" />
+                  <CampoData value={inicio} max={hoje} onChange={(e) => setInicio(e.target.value)} className="h-10 bg-card" />
                 </label>
                 <label className="flex flex-col gap-1.5">
                   <span className={rotuloCampo}>Data final</span>
-                  <Input type="date" value={fim} max={hoje} onChange={(e) => setFim(e.target.value)} className="h-10 bg-card" />
+                  <CampoData value={fim} max={hoje} onChange={(e) => setFim(e.target.value)} className="h-10 bg-card" />
                 </label>
               </div>
               {erroPeriodo ? (

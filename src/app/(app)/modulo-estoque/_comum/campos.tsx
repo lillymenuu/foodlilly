@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, Clock, LoaderCircle, MapPin, Package, Plus, Users } from "lucide-react";
 import { cn } from "cn";
 
+import { CampoData as EntradaData } from "@/components/campo-data";
 import { SelectNativo } from "@/components/cadastro/select-nativo";
 import { notificar } from "@/components/notificacoes";
 import { Button } from "@/components/ui/button";
@@ -96,9 +97,8 @@ export function CampoData({
           <label htmlFor={id} className="sr-only">
             Data
           </label>
-          <Input
+          <EntradaData
             id={id}
-            type="date"
             value={valor}
             max={hojeBr()}
             onChange={(e) => onValor(e.target.value)}

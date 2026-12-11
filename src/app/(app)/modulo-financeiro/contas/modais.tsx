@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Check, Minus, Plus, Star } from "lucide-react";
 import { cn } from "cn";
 
+import { CampoData } from "@/components/campo-data";
 import {
   CampoModal,
   ModalExcluir,
@@ -196,9 +197,8 @@ export function ModalConta({
           descricao="Só lançamentos a partir desta data entram no saldo."
           erro={erros.dataSaldoInicial}
         >
-          <Input
+          <CampoData
             id="conta-data"
-            type="date"
             value={data}
             max="2100-12-31"
             onChange={(e) => setData(e.target.value)}

@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 
+import { CampoDataHora } from "@/components/campo-data";
 import { CampoModal } from "@/components/cadastro";
 import { SelectNativo } from "@/components/cadastro/select-nativo";
 import { ModalCabecalho } from "@/components/modal-cabecalho";
@@ -369,12 +370,12 @@ export function AbaNova({
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            {/* Data + hora + "Agora" precisam de mais espaço que o Responsável. */}
+            <div className="grid gap-4 sm:grid-cols-[3fr_2fr]">
               <CampoModal id="et-manipulado" rotulo="Manipulado em">
                 <div className="flex gap-2">
-                  <Input
+                  <CampoDataHora
                     id="et-manipulado"
-                    type="datetime-local"
                     value={manipulado}
                     onChange={(e) => setManipulado(e.target.value)}
                     className="h-10 min-w-0 flex-1"
@@ -482,8 +483,7 @@ export function AbaNova({
                 </div>
               )}
               {modoValidade === "data" && (
-                <Input
-                  type="datetime-local"
+                <CampoDataHora
                   aria-label="Data de validade"
                   value={dataValidade}
                   onChange={(e) => setDataValidade(e.target.value)}

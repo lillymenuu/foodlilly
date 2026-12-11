@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 
+import { CampoData } from "@/components/campo-data";
 import { CampoModal } from "@/components/cadastro";
 import { SelectNativo } from "@/components/cadastro/select-nativo";
 import { ModalCabecalho } from "@/components/modal-cabecalho";
@@ -882,7 +883,7 @@ function ModalConcluir({
                   </label>
                   <label className="col-span-2 flex flex-col gap-1 sm:col-span-1">
                     <span className="text-xs text-muted-foreground">Validade (opcional)</span>
-                    <Input type="date" value={l.validade} onChange={(e) => mudar(n, { validade: e.target.value })} className="h-9" />
+                    <CampoData value={l.validade} onChange={(e) => mudar(n, { validade: e.target.value })} className="h-9" />
                   </label>
                 </div>
               </li>
@@ -901,7 +902,7 @@ function ModalConcluir({
         <>
           <div className="grid gap-3 sm:grid-cols-2">
             <CampoModal id="concluir-data" rotulo="Data da compra">
-              <Input id="concluir-data" type="date" value={data} max={hojeBr()} onChange={(e) => setData(e.target.value)} className="h-10" />
+              <CampoData id="concluir-data" value={data} max={hojeBr()} onChange={(e) => setData(e.target.value)} className="h-10" />
             </CampoModal>
             <CampoModal id="concluir-posicao" rotulo="Guardar em">
               <SelectNativo id="concluir-posicao" value={posicao} onChange={(e) => setPosicao(e.target.value)}>

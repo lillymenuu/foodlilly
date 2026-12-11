@@ -9,9 +9,9 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 
+import { CampoData } from "@/components/campo-data";
 import { InputUnidade } from "@/components/formulario";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { formatarMoeda, mascaraMoeda } from "@/lib/numero-br";
 
 import { dataDaOcorrencia, type Intervalo } from "./tipos";
@@ -272,8 +272,7 @@ export function PainelRepeticao({
                       {entrada ? "Receb." : "Pago"}
                     </span>
                   </label>
-                  <Input
-                    type="date"
+                  <CampoData
                     aria-label={`Data da parcela ${i + 1}`}
                     value={p.data}
                     onChange={(e) => alterar(i, { data: e.target.value })}
