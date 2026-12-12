@@ -459,6 +459,8 @@ export const fichas = pgTable(
     favorito: boolean().notNull().default(false),
     /** Passos do modo de preparo, em ordem. */
     modoPreparo: jsonb("modo_preparo").$type<string[]>().notNull().default([]),
+    /** Caminho da foto no R2 (`negocios/<negócio>/fichas/<ficha>/<arquivo>.webp`); nulo = sem foto. */
+    foto: text(),
     /** Produtos: porção, medida caseira e lupa da tabela nutricional; nulo = ainda não configurada. */
     tabelaNutricional: jsonb("tabela_nutricional").$type<ConfigTabela>(),
     criadoEm: timestamp("criado_em", { withTimezone: true })

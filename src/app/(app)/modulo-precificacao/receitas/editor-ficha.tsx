@@ -39,6 +39,7 @@ import {
 import { cn } from "cn";
 
 import { ModalExcluir } from "@/components/cadastro";
+import { CampoFoto } from "@/components/campo-foto";
 import { SelectNativo } from "@/components/cadastro/select-nativo";
 import { Aviso, BotaoSalvar } from "@/components/formulario";
 import { notificar } from "@/components/notificacoes";
@@ -55,7 +56,13 @@ import {
 } from "@/lib/numero-br";
 import { compararNome, plural } from "@/lib/texto";
 
-import { duplicarFicha, excluirFicha, salvarFicha } from "./actions";
+import {
+  duplicarFicha,
+  excluirFicha,
+  removerFotoFicha,
+  salvarFicha,
+  salvarFotoFicha,
+} from "./actions";
 import {
   calcularFicha,
   classificarMargem,
@@ -107,6 +114,8 @@ export type PropsEditor = {
     preco: number | null;
     gramas: number;
   }[];
+  /** O envio de fotos está configurado (R2). */
+  fotosAtivas?: boolean;
 };
 
 const SECOES: Record<
@@ -564,7 +573,8 @@ export function EditorFicha(props: PropsEditor) {
       <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10 sm:p-6">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex items-start gap-3">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-highlight text-highlight-foreground">
+            {/* No celular o ícone sai para o nome caber ao lado da foto. */}
+            <span className="hidden size-12 shrink-0 items-center justify-center rounded-xl bg-highlight text-highlight-foreground sm:flex">
               <info.icone className="size-6" />
             </span>
             <div className="min-w-0 flex-1">
@@ -623,6 +633,15 @@ export function EditorFicha(props: PropsEditor) {
                 <p className="mt-1 text-xs text-destructive">{erros.nome}</p>
               )}
             </div>
+            <CampoFoto
+              url={ficha?.foto ?? null}
+              nome={ficha?.nome ?? "Ficha"}
+              ativo={Boolean(props.fotosAtivas)}
+              bloqueio={ficha ? undefined : "Salve a ficha para adicionar a foto."}
+              onEnviar={(dados) => salvarFotoFicha(ficha!.id, dados)}
+              onRemover={() => removerFotoFicha(ficha!.id)}
+              className="size-18 sm:size-24"
+            />
           </div>
 
           {/* Tipo da receita: massa ou recheio */}

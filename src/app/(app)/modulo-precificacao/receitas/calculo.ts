@@ -55,6 +55,8 @@ export type FichaBase = {
   margemEmbalagem: number;
   favorito: boolean;
   modoPreparo: string[];
+  /** Endereço público da foto (R2); nulo = sem foto. */
+  foto?: string | null;
   itens: ItemFicha[];
   atualizadoEm: string;
 };

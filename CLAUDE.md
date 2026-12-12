@@ -43,13 +43,13 @@ Visual no estilo do **TailAdmin** (fundo cinza bem claro, cards brancos com bord
 - `src/app/(app)/`: área logada do cliente, com `layout.tsx` (menu lateral + cabeçalho com breadcrumb)
   - Cabeçalho no estilo TailAdmin (`src/components/cabecalho-app.tsx`), sem busca e sem modo escuro: botão do menu com borda, breadcrumb, selo do acesso (a partir de `lg`), **sino** (`SinoNotificacoes`, por enquanto vazio; vai mostrar as novidades publicadas pelo SuperAdmin) e **menu do usuário** (`MenuUsuarioApp` via `UsuarioCabecalho` em `sessao-app.tsx`: nome e e-mail, Meu perfil, Assinatura, Suporte pelo WhatsApp das `configuracoes` (só se houver), Sair). O usuário e o Sair saíram do rodapé do menu lateral (lá ficou só Assinatura).
 - **Navegação: fonte única em `src/config/navegacao.ts`.** Menu lateral (`app-sidebar.tsx`), breadcrumb (`app-breadcrumb.tsx`) e páginas centrais dos módulos (`modulo-hub.tsx`) leem dela. Tela nova = item no config + `page.tsx` na rota.
-  - Módulos: Dashboard, Capacitação, Precificar, Estoque, Financeiro, Produção (Beta), Checklists, Modo funcionário, Novidades. Assinatura fica no rodapé do menu.
+  - Módulos: Dashboard, Capacitação, Precificar, Estoque, Financeiro, Produção (Beta: Ficha de produção pronta), Checklists, Modo funcionário, Novidades. Assinatura fica no rodapé do menu.
   - **Rotas de módulos com subpáginas usam o prefixo `modulo-`**: pastas e URLs `/modulo-precificacao`, `/modulo-estoque`, `/modulo-financeiro`, `/modulo-producao`, `/modulo-funcionario` (ex.: `/modulo-precificacao/custeio`). Os endereços antigos redirecionam (`next.config.ts`).
   - Módulo com subpáginas tem página central (`<ModuloHub href="/modulo" />`) com cards; `grupo` separa seções; `bloqueado: true` mostra cadeado e "Em breve", sem link nem página.
   - Subpáginas ainda vazias usam `<EmBreve href="..." />` (título e descrição vêm do config).
   - `dashboard/` (antigo Início): painel no estilo TailAdmin com dados reais (sem cards de módulos: o menu já leva a eles). Saudação + selos do plano; indicadores (produtos precificados, saldo em contas, receitas do mês × anterior, itens para repor); margem por produto (barras com a linha da meta; no celular, deitadas); "Produtos na meta" (arco: % com margem ≥ `margem_meta`); receitas × despesas de 12 meses (`--chart-1` × `--chart-2`); situação do estoque; últimos lançamentos. Leitura em `dashboard/dados.ts` (`carregarDashboard`), gráficos em `graficos.tsx`; cada bloco tem estado vazio com link. `Indicador` (`src/components/indicador.tsx`) e `graficos-base.tsx` (eixos, tooltip, abas) são os mesmos do painel do SuperAdmin.
   - Print de página inteira (Playwright `fullPage`) no celular não mostra as barras/áreas do Recharts; conferir com print da área visível.
-- **Largura:** o layout limita o conteúdo a `max-w-6xl`. Telas com a largura inteira usam `<LarguraTotal>` (`src/components/largura-total.tsx`, com `100cqw` do `@container` no `SidebarInset`), na página ou num `layout.tsx` da rota: Dashboard, central de Precificar, Dados de entrada, Custeio, Equipamentos, Insumos, Receitas, Relatórios, Simulador, Tabela nutricional, Estoque de insumos, Estoque de preparações, Estoque de produtos, Posições, Transferências, Controle de estoque, Lista de compras, Etiquetas e todo o Financeiro.
+- **Largura:** o layout limita o conteúdo a `max-w-6xl`. Telas com a largura inteira usam `<LarguraTotal>` (`src/components/largura-total.tsx`, com `100cqw` do `@container` no `SidebarInset`), na página ou num `layout.tsx` da rota: Dashboard, central de Precificar, Dados de entrada, Custeio, Equipamentos, Insumos, Receitas, Relatórios, Simulador, Tabela nutricional, Estoque de insumos, Estoque de preparações, Estoque de produtos, Posições, Transferências, Controle de estoque, Lista de compras, Etiquetas, Ficha de produção e todo o Financeiro.
 - Menu: só um módulo aberto por vez; no celular, escolher uma subpágina fecha a gaveta. Largura de 15rem (`SIDEBAR_WIDTH`), submenu sem recuo à direita: o maior nome ("Simulador de promoções") cabe inteiro; nome novo maior que ele precisa ser conferido.
 - Menu recolhido no estilo TailAdmin (em `ui/sidebar.tsx`, vale para cliente e painel): 90 px de largura, ícones de 24 px em quadrados de 48 px centralizados, nome do grupo vira "•••" e só o primeiro elemento do botão (ícone ou avatar) aparece.
 - Inspiração das funcionalidades: menu da referência. Nomes de marca dela não são usados (ex.: "Deu Check" virou "Checklists").
@@ -95,7 +95,8 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 - Vínculos circulares são bloqueados (`dependentesDe`) no editor e no servidor.
 - **Cadastro rápido de insumo:** no modal de adicionar ingrediente/embalagem (`modal-item.tsx`), "Não encontrou? Cadastrar novo insumo" abre o `ModalInsumo` por cima, já com o texto da busca no nome (embalagem já vem com a categoria de sistema). `criarInsumo` devolve o `id` e o insumo novo fica selecionado (mostrado localmente até o `refresh()` trazer a lista nova). `montarEditor` entrega as `categoriasInsumo`.
 - Receita (massa/recheio): seletor Massa | Recheio na ficha (troca zera a categoria; produto não troca de tipo); categoria e peso total obrigatórios; **tempo de preparo é calculado** = minutos de mão de obra + equipamentos (gravado em `tempo_preparo_min`).
-- Pendente: foto, PDF da ficha, compartilhar, "meta de vendas".
+- **Foto** no cabeçalho da ficha (`CampoFoto`, ao lado do nome; gravada na hora, sem depender do Salvar; ficha nova só depois de salva). Ver a seção Fotos.
+- Pendente: PDF da ficha, compartilhar, "meta de vendas".
 
 ## Custeio: Resumo financeiro
 
@@ -204,6 +205,21 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
 - Abas: **Nova etiqueta** (produto cadastrado, avulsa ou TAG; conservação, manipulado em com "Agora", responsável = usuário + funcionários, validade pelo padrão do produto, por prazo ou por data; cópias; fila no navegador com prévia e "Ver prévia da impressão"), **Produtos** (importar fichas, novo, editar prazos, excluir; "Imprimir" já seleciona o produto; selo com os sem prazo), **Histórico** (filtro de situação, reimprimir sem gravar de novo) e **Configurações** (12 tamanhos + outro, colunas 1–4, vão, campos impressos; nome, validade e responsável sempre saem).
 - Imprimir grava as etiquetas de validade em `etiquetas_emitidas` (TAG não) e usa os ids no **QR de rastreio**: `/modulo-estoque/etiquetas/e/[id]` (exige login, filtra pelo negócio) mostra os dados e se está válida, vence hoje ou vencida.
 - Pendente: imprimir direto da produção (Estoque de preparações/produtos).
+
+## Fotos (Cloudflare R2)
+
+- `src/lib/r2.ts` (server-only, `aws4fetch`): variáveis `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` e `R2_PUBLIC_URL` (endereço público do bucket, r2.dev ou domínio). Sem elas, `r2Configurado()` é falso e o campo de foto aparece como "Foto indisponível".
+- O navegador reduz a foto (`reduzirFoto` em `src/lib/imagem.ts`: lado maior 1200 px, WebP ou JPEG) e envia pela **Server Action** (limite `serverActions.bodySizeLimit` 2 MB em `next.config.ts`); o servidor confere o formato pelos bytes (`tipoDaImagem`), o tamanho (1,5 MB) e o dono, e grava no R2. Por passar pelo servidor, o bucket **não precisa de CORS**.
+- Caminho: `negocios/<negócio>/<cadastro>/<id>/<uuid>.webp` (novo a cada envio, cache longo). No banco fica só o caminho (ex.: `fichas.foto`); a tela recebe o endereço público (`urlPublica`). Trocar, remover ou excluir o cadastro apaga o arquivo antigo (`apagarObjeto`; falha só vai para o log).
+- Peça de tela: `CampoFoto` (`src/components/campo-foto.tsx`): sem foto, clique escolhe o arquivo (câmera no celular); com foto, menu Trocar/Remover (remover pede confirmação). Imagens com `<img>` simples (eslint-disable com o motivo).
+- Teste local sem chaves: subir o `next dev` com variáveis R2 falsas e `R2_PUBLIC_URL` apontando para um servidor local com uma imagem (o envio falha com aviso, a exibição funciona).
+
+## Ficha de produção (`modulo-producao/ficha-tecnica/`)
+
+- A ficha técnica **sem custos**, para a equipe: abas Produtos | Massas | Recheios, busca, situação (completa = tem ingredientes e modo de preparo; foto e peso total são pendências leves) e cards com foto. Dados em `dados.ts` (`carregarFichasProducao`, a partir de `listarFichas`/`carregarContexto` das Receitas); insumo da categoria de sistema vira "Embalagens"; tempo = gravado ou mão de obra + equipamentos.
+- "Ficha de produção" abre um modal com foto (`CampoFoto`), pendências, "Editar ficha técnica", **quantas receitas produzir** (multiplica rendimento e quantidades), **incluir as receitas usadas** (massas/recheios vinculados, recursivo, no fator que a produção pede; uma receita usada por várias aparece uma vez, somada; `montarFichasDaFolha`) e **2 ou 1 por folha A4**. Marcar várias na lista imprime juntas.
+- Folhas em `folha.tsx` (mm, A4 210 × 297, margem 10 mm): a mesma marcação serve à prévia (reduzida com `zoom` pela largura; medida por ref de função, porque o modal monta depois) e à impressão (`imprimirElemento` de `src/lib/imprimir.ts` com `CSS_IMPRESSAO`, `@page` sem margem). Com 2 por folha, cada ficha tem 131 mm com linha de corte; a que não cabe (medida no navegador) vai para a folha inteira (`montarFolhas`). Rodapé com negócio, data e página.
+- `imprimirElemento` é a mesma impressão por iframe da Tabela nutricional, agora esperando as imagens.
 
 ## Acesso (login, cadastro, teste grátis)
 

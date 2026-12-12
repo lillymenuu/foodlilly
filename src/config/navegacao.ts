@@ -259,6 +259,12 @@ export const navegacao: Modulo[] = [
     selo: "Beta",
     paginas: [
       {
+        titulo: "Ficha de produção",
+        href: "/modulo-producao/ficha-tecnica",
+        icone: ChefHat,
+        descricao: "Fichas para a equipe: foto, ingredientes e modo de preparo.",
+      },
+      {
         titulo: "Meu dia",
         href: "/modulo-producao/meu-dia",
         icone: Sun,

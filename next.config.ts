@@ -71,6 +71,10 @@ const nextConfig: NextConfig = {
     ];
   },
   partialPrefetching: true,
+  experimental: {
+    // Fotos enviadas pelas actions (já reduzidas no navegador; máx. 1,5 MB no servidor).
+    serverActions: { bodySizeLimit: "2mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {

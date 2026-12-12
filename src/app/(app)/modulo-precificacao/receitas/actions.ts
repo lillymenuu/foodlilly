@@ -16,6 +16,14 @@ import {
   TIPOS_ITEM_FICHA,
 } from "@/db/schema";
 import { garantirNegocioQuery, obterNegocioAtualId } from "@/lib/negocio-atual";
+import {
+  apagarObjeto,
+  enviarObjeto,
+  r2Configurado,
+  TAMANHO_MAXIMO_FOTO,
+  tipoDaImagem,
+  urlPublica,
+} from "@/lib/r2";
 import { errosPorCampo, type ResultadoSalvar } from "@/lib/validacao";
 
 import { dependentesDe } from "./calculo";
@@ -301,8 +309,9 @@ export async function excluirFicha(fichaId: string): Promise<ResultadoSalvar> {
     const excluidas = await db
       .delete(fichas)
       .where(and(eq(fichas.id, fichaId), eq(fichas.negocioId, negocioId)))
-      .returning({ id: fichas.id });
+      .returning({ id: fichas.id, foto: fichas.foto });
     if (!excluidas.length) return NAO_ENCONTRADA;
+    await apagarObjeto(excluidas[0].foto);
   } catch (erro) {
     console.error("Erro ao excluir ficha", erro);
     return {
@@ -525,6 +534,88 @@ export async function excluirCategoriaFicha(
     return {
       ok: false,
       mensagem: "Não foi possível excluir. Tente novamente.",
+    };
+  }
+  refresh();
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- Foto
+
+/** Troca a foto da ficha (o arquivo chega reduzido pelo navegador). Grava na hora. */
+export async function salvarFotoFicha(
+  fichaId: string,
+  dados: FormData,
+): Promise<ResultadoSalvar & { url?: string }> {
+  if (!r2Configurado())
+    return {
+      ok: false,
+      mensagem: "O envio de fotos ainda não foi configurado no sistema.",
+    };
+  const negocioId = await obterNegocioAtualId();
+  if (!id.safeParse(fichaId).success) return NAO_ENCONTRADA;
+  const [atual] = await db
+    .select({ foto: fichas.foto })
+    .from(fichas)
+    .where(and(eq(fichas.id, fichaId), eq(fichas.negocioId, negocioId)))
+    .limit(1);
+  if (!atual) return NAO_ENCONTRADA;
+
+  const arquivo = dados.get("foto");
+  if (!(arquivo instanceof File) || arquivo.size === 0)
+    return { ok: false, mensagem: "Escolha uma foto." };
+  if (arquivo.size > TAMANHO_MAXIMO_FOTO)
+    return { ok: false, mensagem: "A foto é grande demais. Tente outra." };
+  const corpo = await arquivo.arrayBuffer();
+  const formato = tipoDaImagem(new Uint8Array(corpo.slice(0, 16)));
+  if (!formato)
+    return {
+      ok: false,
+      mensagem: "Formato não aceito. Use uma foto JPG, PNG ou WebP.",
+    };
+
+  const caminho = `negocios/${negocioId}/fichas/${fichaId}/${crypto.randomUUID()}.${formato.extensao}`;
+  try {
+    await enviarObjeto(caminho, corpo, formato.tipo);
+    await db
+      .update(fichas)
+      .set({ foto: caminho })
+      .where(and(eq(fichas.id, fichaId), eq(fichas.negocioId, negocioId)));
+  } catch (erro) {
+    console.error("Erro ao salvar foto da ficha", erro);
+    await apagarObjeto(caminho);
+    return {
+      ok: false,
+      mensagem: "Não foi possível enviar a foto. Tente novamente.",
+    };
+  }
+  await apagarObjeto(atual.foto);
+  refresh();
+  return { ok: true, url: urlPublica(caminho) ?? undefined };
+}
+
+export async function removerFotoFicha(
+  fichaId: string,
+): Promise<ResultadoSalvar> {
+  const negocioId = await obterNegocioAtualId();
+  if (!id.safeParse(fichaId).success) return NAO_ENCONTRADA;
+  try {
+    const [atual] = await db
+      .select({ foto: fichas.foto })
+      .from(fichas)
+      .where(and(eq(fichas.id, fichaId), eq(fichas.negocioId, negocioId)))
+      .limit(1);
+    if (!atual) return NAO_ENCONTRADA;
+    await db
+      .update(fichas)
+      .set({ foto: null })
+      .where(and(eq(fichas.id, fichaId), eq(fichas.negocioId, negocioId)));
+    await apagarObjeto(atual.foto);
+  } catch (erro) {
+    console.error("Erro ao remover foto da ficha", erro);
+    return {
+      ok: false,
+      mensagem: "Não foi possível remover a foto. Tente novamente.",
     };
   }
   refresh();

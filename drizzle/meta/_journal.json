@@ -148,6 +148,13 @@
       "when": 1796954538354,
       "tag": "0020_flashy_warbird",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797114423057,
+      "tag": "0021_first_shadow_king",
+      "breakpoints": true
     }
   ]
 }

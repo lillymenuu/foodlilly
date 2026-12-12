@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, count, eq } from "drizzle-orm";
 
 import { db } from "@/db";
+import { r2Configurado, urlPublica } from "@/lib/r2";
 import {
   categoriasFicha,
   categoriasInsumo,
@@ -213,6 +214,7 @@ export async function listarFichas(negocioId: string): Promise<FichaBase[]> {
     margemEmbalagem: f.margemEmbalagem,
     favorito: f.favorito,
     modoPreparo: f.modoPreparo,
+    foto: urlPublica(f.foto),
     itens: porFicha.get(f.id) ?? [],
     atualizadoEm: f.atualizadoEm.toISOString(),
   }));
@@ -350,5 +352,6 @@ export async function montarEditor(
     categoriasPorTipo,
     categoriasInsumo,
     usadoEm,
+    fotosAtivas: r2Configurado(),
   };
 }
