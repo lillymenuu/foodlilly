@@ -21,6 +21,7 @@ export async function obterConfiguracoes(): Promise<Configuracoes> {
       pixTipo: null,
       pixRecebedor: null,
       whatsapp: null,
+      landing: null,
       atualizadoEm: new Date(0),
     }
   );

@@ -155,6 +155,13 @@
       "when": 1797114423057,
       "tag": "0021_first_shadow_king",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797178342670,
+      "tag": "0022_gifted_valkyrie",
+      "breakpoints": true
     }
   ]
 }

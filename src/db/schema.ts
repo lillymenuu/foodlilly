@@ -751,6 +751,8 @@ export const configuracoes = pgTable("configuracoes", {
   pixRecebedor: text("pix_recebedor"),
   /** WhatsApp para o envio do comprovante (só dígitos, com DDI). */
   whatsapp: text(),
+  /** Textos da página inicial editados pelo SuperAdmin (`ConteudoLanding`); nulo = padrão. */
+  landing: jsonb(),
   atualizadoEm: timestamp("atualizado_em", { withTimezone: true })
     .notNull()
     .defaultNow(),

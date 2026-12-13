@@ -33,13 +33,17 @@ import {
   Revelar,
   SimuladorPreco,
 } from "@/components/landing/interativos";
+import { preencher } from "@/config/landing";
 import { DIAS_TESTE_GRATIS } from "@/config/planos";
+import { obterLanding } from "@/lib/landing";
 
-export const metadata: Metadata = {
-  title: "foodlilly · Precificação para negócios de alimentação",
-  description:
-    "Calcule o preço certo de cada produto com todos os custos: ingredientes, embalagem, mão de obra, custos fixos e taxas. Teste 7 dias grátis.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const c = await obterLanding();
+  return {
+    title: preencherTexto(c.seo.titulo),
+    description: preencherTexto(c.seo.descricao),
+  };
+}
 
 const reais = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -58,88 +62,26 @@ const lucroCabeca = PRECO_EXEMPLO - CUSTOS_ESQUECIDOS[0].valor;
 const lucroReal =
   PRECO_EXEMPLO - CUSTOS_ESQUECIDOS.reduce((s, c) => s + c.valor, 0);
 
-const RECURSOS: {
-  icone: LucideIcon;
-  titulo: string;
-  texto: string;
-  itens: string[];
-}[] = [
-  {
-    icone: FileText,
-    titulo: "Fichas técnicas completas",
-    texto:
-      "Receitas e produtos com ingredientes, embalagens, mão de obra e equipamentos.",
-    itens: [
-      "Custo por porção e por kg",
-      "CMV em tempo real",
-      "Receitas dentro de produtos",
-    ],
-  },
-  {
-    icone: Target,
-    titulo: "Preço certo em cada canal",
-    texto:
-      "Balcão, maquininha, revenda e apps de entrega, cada um com o seu preço.",
-    itens: [
-      "Margem que você escolhe",
-      "Taxas de iFood, 99Food e Keeta",
-      "Classificação da margem",
-    ],
-  },
-  {
-    icone: Receipt,
-    titulo: "Custos fixos no lugar certo",
-    texto:
-      "Aluguel, energia, salários e sistemas entram no preço de cada produto.",
-    itens: [
-      "Alíquota de custo fixo",
-      "Alerta quando passa do limite",
-      "Resumo com gráficos",
-    ],
-  },
-  {
-    icone: ChartPie,
-    titulo: "Relatórios que mostram onde agir",
-    texto: "Margens, custos e composição de todos os produtos de uma vez.",
-    itens: ["Maior e menor margem", "Gráficos interativos", "Relatório em PDF"],
-  },
+/** Ícones dos cards de Recursos, na ordem (repetem se houver mais cards). */
+const ICONES_RECURSOS: LucideIcon[] = [
+  FileText,
+  Target,
+  Receipt,
+  ChartPie,
+  Package,
+  Sparkles,
 ];
+const ICONES_DIFERENCIAIS: LucideIcon[] = [Smartphone, Lock, Rocket];
+const ICONES_ETAPAS: LucideIcon[] = [Rocket, CalendarCheck, CircleDollarSign];
+const ICONES_PASSOS: LucideIcon[] = [Wheat, ClipboardList];
 
-const EM_BREVE = [
-  "Estoque e lista de compras",
-  "Gestão financeira",
-  "Produção",
-  "Checklists da cozinha",
-];
+/** Troca {dias} e {preco} pelos valores atuais. */
+const preencherTexto = (texto: string) =>
+  preencher(texto, { dias: DIAS_TESTE_GRATIS, preco: reais(PRECO_EXEMPLO) });
 
-const PERGUNTAS = [
-  {
-    p: "Como funcionam os 7 dias grátis?",
-    r: "Você cria a conta e usa todos os recursos por 7 dias, sem cartão de crédito. No fim do teste nada é cobrado automaticamente: se quiser continuar, escolhe um plano e paga por Pix.",
-  },
-  {
-    p: "Preciso entender de tecnologia?",
-    r: "Não. Você preenche o que já sabe (o preço que paga nos ingredientes, quanto rende a receita, seus custos do mês) e o foodlilly faz as contas. Já vem com valores de exemplo para você ajustar.",
-  },
-  {
-    p: "Já uso planilha. Por que trocar?",
-    r: "Na planilha, quando o preço do leite muda, você precisa refazer tudo. No foodlilly, o custo de todas as receitas e produtos que usam aquele ingrediente é recalculado na hora, com margem e preço para cada canal de venda.",
-  },
-  {
-    p: "Funciona no celular?",
-    r: "Sim. O foodlilly funciona no navegador do celular, do tablet e do computador, sem instalar nada.",
-  },
-  {
-    p: "Como é feito o pagamento?",
-    r: "Por Pix, mensalmente. Você paga quando quiser renovar: não existe cobrança automática nem fidelidade.",
-  },
-  {
-    p: "Meus dados estão seguros?",
-    r: "Seus dados ficam guardados com segurança e só você tem acesso a eles com seu login. Não vendemos nem compartilhamos suas informações. Veja a nossa Política de Privacidade.",
-  },
-];
-
-export default function Home() {
+export default async function Home() {
+  const c = await obterLanding();
+  const t = preencherTexto;
   return (
     <div className="flex flex-1 flex-col bg-background [scroll-behavior:smooth]">
       <CabecalhoLanding />
@@ -163,22 +105,20 @@ export default function Home() {
           <div className="flex flex-col gap-6">
             <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium ring-1 ring-white/15 backdrop-blur animate-in fade-in slide-in-from-bottom-2 duration-700">
               <CookingPot className="size-3.5 text-highlight" />
-              Para confeitarias, padarias, lanchonetes e marmitarias
+              {t(c.topo.selo)}
             </span>
             <h1 className="text-4xl leading-[1.05] font-bold tracking-tight animate-in fade-in slide-in-from-bottom-3 duration-700 sm:text-6xl">
-              Preço certo,
+              {t(c.topo.titulo)}
               <br />
               <span className="bg-gradient-to-r from-highlight to-amber-300 bg-clip-text text-transparent">
-                lucro de verdade.
+                {t(c.topo.tituloDestaque)}
               </span>
             </h1>
             <p className="max-w-xl text-lg leading-relaxed text-primary-foreground/85 animate-in fade-in slide-in-from-bottom-3 duration-700 [animation-delay:120ms] [animation-fill-mode:both]">
-              O foodlilly junta ingredientes, embalagem, mão de obra, custos
-              fixos e taxas de cada produto e mostra o preço que garante a sua
-              margem, no balcão e nos apps de entrega.
+              {t(c.topo.texto)}
             </p>
             <div className="flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-3 duration-700 [animation-delay:240ms] [animation-fill-mode:both] sm:flex-row sm:items-center">
-              <LinkCadastro>Começar meu teste grátis</LinkCadastro>
+              <LinkCadastro>{t(c.topo.botao)}</LinkCadastro>
               <Link
                 href="/entrar"
                 className="rounded-lg px-2 py-2 text-sm font-medium text-white/80 underline-offset-4 hover:text-white hover:underline"
@@ -186,18 +126,16 @@ export default function Home() {
                 Já tenho conta · Entrar
               </Link>
             </div>
-            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-primary-foreground/85">
-              {[
-                `${DIAS_TESTE_GRATIS} dias grátis`,
-                "Sem cartão de crédito",
-                "Pagamento por Pix",
-              ].map((t) => (
-                <span key={t} className="flex items-center gap-1.5">
-                  <BadgeCheck className="size-4 text-highlight" />
-                  {t}
-                </span>
-              ))}
-            </p>
+            {c.topo.selos.length > 0 && (
+              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-primary-foreground/85">
+                {c.topo.selos.map((x, i) => (
+                  <span key={i} className="flex items-center gap-1.5">
+                    <BadgeCheck className="size-4 text-highlight" />
+                    {t(x)}
+                  </span>
+                ))}
+              </p>
+            )}
           </div>
 
           <MockupFicha />
@@ -209,15 +147,12 @@ export default function Home() {
         <div className="mx-auto max-w-6xl">
           <Revelar className="mx-auto max-w-2xl text-center">
             <p className="text-sm font-semibold tracking-wide text-highlight-strong uppercase">
-              O custo que ninguém vê
+              {t(c.custo.rotulo)}
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-              O lucro que você imagina não é o lucro que sobra
+              {t(c.custo.titulo)}
             </h2>
-            <p className="mt-4 text-muted-foreground">
-              Quem desconta só os ingredientes esquece mais da metade dos
-              custos. Veja um bolo de pote vendido a {reais(PRECO_EXEMPLO)}:
-            </p>
+            <p className="mt-4 text-muted-foreground">{t(c.custo.texto)}</p>
           </Revelar>
           <div className="mt-12 grid gap-5 lg:grid-cols-2">
             <Revelar>
@@ -273,8 +208,7 @@ export default function Home() {
             </Revelar>
           </div>
           <p className="mt-5 text-center text-xs text-muted-foreground">
-            Números ilustrativos. O foodlilly faz essa conta com os seus custos,
-            produto por produto.
+            {t(c.custo.rodape)}
           </p>
         </div>
       </section>
@@ -287,44 +221,35 @@ export default function Home() {
         <div className="mx-auto max-w-6xl">
           <Revelar className="mx-auto max-w-2xl text-center">
             <p className="text-sm font-semibold tracking-wide text-highlight-strong uppercase">
-              Como funciona
+              {t(c.passos.rotulo)}
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-              Seu preço certo em 3 passos
+              {t(c.passos.titulo)}
             </h2>
           </Revelar>
           <div className="mt-14 grid gap-6 lg:grid-cols-[1fr_1fr_1.15fr] lg:items-start">
-            {[
-              {
-                n: 1,
-                icone: Wheat,
-                titulo: "Cadastre seus insumos",
-                texto:
-                  "Com o preço que você paga e o tamanho da embalagem. O custo de cada grama ou unidade sai na hora, já com a perda.",
-              },
-              {
-                n: 2,
-                icone: ClipboardList,
-                titulo: "Monte a ficha técnica",
-                texto:
-                  "Diga o que vai na receita, quanto rende e quanto tempo leva. Mão de obra, gás e energia entram sozinhos.",
-              },
-            ].map((p, i) => (
-              <Revelar key={p.n} atraso={i * 120}>
-                <article className="group flex h-full flex-col gap-4 rounded-3xl bg-background p-6 ring-1 ring-foreground/5 transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-xl motion-reduce:hover:translate-y-0 sm:p-8">
-                  <div className="flex items-center justify-between">
-                    <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground transition-transform duration-300 group-hover:rotate-6">
-                      <p.icone className="size-6" />
-                    </span>
-                    <span className="text-5xl font-bold text-foreground/10">
-                      0{p.n}
-                    </span>
-                  </div>
-                  <h3 className="text-xl font-semibold">{p.titulo}</h3>
-                  <p className="text-muted-foreground">{p.texto}</p>
-                </article>
-              </Revelar>
-            ))}
+            {c.passos.passos
+              .map((p, i) => ({
+                ...p,
+                n: i + 1,
+                icone: ICONES_PASSOS[i] ?? Wheat,
+              }))
+              .map((p, i) => (
+                <Revelar key={p.n} atraso={i * 120}>
+                  <article className="group flex h-full flex-col gap-4 rounded-3xl bg-background p-6 ring-1 ring-foreground/5 transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-xl motion-reduce:hover:translate-y-0 sm:p-8">
+                    <div className="flex items-center justify-between">
+                      <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground transition-transform duration-300 group-hover:rotate-6">
+                        <p.icone className="size-6" />
+                      </span>
+                      <span className="text-5xl font-bold text-foreground/10">
+                        0{p.n}
+                      </span>
+                    </div>
+                    <h3 className="text-xl font-semibold">{t(p.titulo)}</h3>
+                    <p className="text-muted-foreground">{t(p.texto)}</p>
+                  </article>
+                </Revelar>
+              ))}
             <Revelar atraso={240}>
               <article className="flex h-full flex-col gap-4 rounded-3xl bg-background p-6 shadow-xl ring-2 ring-highlight/60 sm:p-8">
                 <div className="flex items-center justify-between">
@@ -335,9 +260,7 @@ export default function Home() {
                     03
                   </span>
                 </div>
-                <h3 className="text-xl font-semibold">
-                  Escolha a margem e veja o preço
-                </h3>
+                <h3 className="text-xl font-semibold">{t(c.passos.ultimo)}</h3>
                 <p className="text-sm text-muted-foreground">
                   Experimente aqui mesmo:
                 </p>
@@ -356,44 +279,46 @@ export default function Home() {
         <div className="mx-auto max-w-6xl">
           <Revelar className="mx-auto max-w-2xl text-center">
             <p className="text-sm font-semibold tracking-wide text-highlight-strong uppercase">
-              Recursos
+              {t(c.recursos.rotulo)}
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-              Menos planilha, mais resultado
+              {t(c.recursos.titulo)}
             </h2>
-            <p className="mt-4 text-muted-foreground">
-              Tudo o que você precisa para precificar com segurança, num lugar
-              só.
-            </p>
+            <p className="mt-4 text-muted-foreground">{t(c.recursos.texto)}</p>
           </Revelar>
           <div className="mt-14 grid gap-5 sm:grid-cols-2">
-            {RECURSOS.map((r, i) => (
-              <Revelar key={r.titulo} atraso={(i % 2) * 120}>
-                <article className="group relative flex h-full flex-col gap-4 overflow-hidden rounded-3xl bg-card p-6 shadow-sm ring-1 ring-foreground/10 transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-xl motion-reduce:hover:translate-y-0 sm:p-8">
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute -top-16 -right-16 size-40 rounded-full bg-highlight/10 transition-transform duration-500 group-hover:scale-125"
-                  />
-                  <span className="relative flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-                    <r.icone className="size-6" />
-                  </span>
-                  <div className="relative">
-                    <h3 className="text-xl font-semibold">{r.titulo}</h3>
-                    <p className="mt-1 text-muted-foreground">{r.texto}</p>
-                  </div>
-                  <ul className="relative mt-auto flex flex-wrap gap-2">
-                    {r.itens.map((t) => (
-                      <li
-                        key={t}
-                        className="rounded-full bg-muted px-3 py-1 text-xs font-medium"
-                      >
-                        {t}
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-              </Revelar>
-            ))}
+            {c.recursos.cards.map((r, i) => {
+              const Icone = ICONES_RECURSOS[i % ICONES_RECURSOS.length];
+              return (
+                <Revelar key={i} atraso={(i % 2) * 120}>
+                  <article className="group relative flex h-full flex-col gap-4 overflow-hidden rounded-3xl bg-card p-6 shadow-sm ring-1 ring-foreground/10 transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-xl motion-reduce:hover:translate-y-0 sm:p-8">
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute -top-16 -right-16 size-40 rounded-full bg-highlight/10 transition-transform duration-500 group-hover:scale-125"
+                    />
+                    <span className="relative flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+                      <Icone className="size-6" />
+                    </span>
+                    <div className="relative">
+                      <h3 className="text-xl font-semibold">{t(r.titulo)}</h3>
+                      <p className="mt-1 text-muted-foreground">{t(r.texto)}</p>
+                    </div>
+                    {r.itens.length > 0 && (
+                      <ul className="relative mt-auto flex flex-wrap gap-2">
+                        {r.itens.map((x, j) => (
+                          <li
+                            key={j}
+                            className="rounded-full bg-muted px-3 py-1 text-xs font-medium"
+                          >
+                            {t(x)}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </article>
+                </Revelar>
+              );
+            })}
           </div>
           <Revelar>
             <div className="mt-6 flex flex-col items-start gap-3 rounded-3xl bg-primary-soft/60 p-6 sm:flex-row sm:items-center sm:p-8">
@@ -401,53 +326,41 @@ export default function Home() {
                 <Sparkles className="size-6" />
               </span>
               <div className="flex-1">
-                <h3 className="font-semibold">Em breve no foodlilly</h3>
+                <h3 className="font-semibold">{t(c.recursos.emBreveTitulo)}</h3>
                 <p className="text-sm text-muted-foreground">
-                  Novos módulos chegando, usando os mesmos cadastros que você já
-                  fez.
+                  {t(c.recursos.emBreveTexto)}
                 </p>
               </div>
               <ul className="flex flex-wrap gap-2">
-                {EM_BREVE.map((t) => (
+                {c.recursos.emBreve.map((x, i) => (
                   <li
-                    key={t}
+                    key={i}
                     className="rounded-full bg-card px-3 py-1 text-xs font-medium ring-1 ring-foreground/10"
                   >
-                    {t}
+                    {t(x)}
                   </li>
                 ))}
               </ul>
             </div>
           </Revelar>
           <Revelar className="mt-10 grid gap-4 sm:grid-cols-3">
-            {[
-              {
-                icone: Smartphone,
-                t: "No celular e no computador",
-                d: "Sem instalar nada.",
-              },
-              {
-                icone: Lock,
-                t: "Seus dados protegidos",
-                d: "Acesso só com o seu login.",
-              },
-              {
-                icone: Rocket,
-                t: "Comece em minutos",
-                d: "Já vem com valores de exemplo.",
-              },
-            ].map((x) => (
-              <div
-                key={x.t}
-                className="flex items-center gap-3 rounded-2xl p-2"
-              >
-                <x.icone className="size-6 shrink-0 text-highlight-strong" />
-                <div>
-                  <p className="text-sm font-semibold">{x.t}</p>
-                  <p className="text-sm text-muted-foreground">{x.d}</p>
+            {c.recursos.diferenciais.map((x, i) => {
+              const Icone = ICONES_DIFERENCIAIS[i] ?? Rocket;
+              return (
+                <div
+                  key={i}
+                  className="flex items-center gap-3 rounded-2xl p-2"
+                >
+                  <Icone className="size-6 shrink-0 text-highlight-strong" />
+                  <div>
+                    <p className="text-sm font-semibold">{t(x.titulo)}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t(x.texto)}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </Revelar>
         </div>
       </section>
@@ -460,14 +373,12 @@ export default function Home() {
         <div className="mx-auto max-w-5xl">
           <Revelar className="mx-auto max-w-2xl text-center">
             <p className="text-sm font-semibold tracking-wide text-highlight-strong uppercase">
-              Planos
+              {t(c.planos.rotulo)}
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-              Teste {DIAS_TESTE_GRATIS} dias. Depois, escolha.
+              {t(c.planos.titulo)}
             </h2>
-            <p className="mt-4 text-muted-foreground">
-              Sem cartão de crédito e sem cobrança automática no fim do teste.
-            </p>
+            <p className="mt-4 text-muted-foreground">{t(c.planos.texto)}</p>
           </Revelar>
 
           <Revelar>
@@ -476,34 +387,23 @@ export default function Home() {
                 aria-hidden
                 className="absolute top-6 right-[16%] left-[16%] hidden h-0.5 bg-gradient-to-r from-highlight via-primary/40 to-primary/20 sm:block"
               />
-              {[
-                {
-                  icone: Rocket,
-                  t: "Hoje",
-                  d: "Crie a conta e use tudo, sem cartão.",
-                },
-                {
-                  icone: CalendarCheck,
-                  t: `Dia ${DIAS_TESTE_GRATIS}`,
-                  d: "O teste termina. Nada é cobrado sozinho.",
-                },
-                {
-                  icone: CircleDollarSign,
-                  t: "Depois",
-                  d: "Escolha um plano e pague por Pix.",
-                },
-              ].map((x) => (
-                <li
-                  key={x.t}
-                  className="relative flex flex-col items-center gap-2 text-center"
-                >
-                  <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-card">
-                    <x.icone className="size-5" />
-                  </span>
-                  <p className="font-semibold">{x.t}</p>
-                  <p className="text-sm text-muted-foreground">{x.d}</p>
-                </li>
-              ))}
+              {c.planos.etapas.map((x, i) => {
+                const Icone = ICONES_ETAPAS[i] ?? Rocket;
+                return (
+                  <li
+                    key={i}
+                    className="relative flex flex-col items-center gap-2 text-center"
+                  >
+                    <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-card">
+                      <Icone className="size-5" />
+                    </span>
+                    <p className="font-semibold">{t(x.titulo)}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {t(x.texto)}
+                    </p>
+                  </li>
+                );
+              })}
             </ol>
           </Revelar>
 
@@ -511,12 +411,12 @@ export default function Home() {
             <CartoesPlanos
               acao={(chave) => ({
                 href: `/cadastro?plano=${chave}`,
-                rotulo: `Testar grátis por ${DIAS_TESTE_GRATIS} dias`,
+                rotulo: t(c.planos.botao),
               })}
             />
           </Revelar>
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            Sem fidelidade: você paga por Pix só quando quiser continuar.
+            {t(c.planos.rodape)}
           </p>
         </div>
       </section>
@@ -529,21 +429,23 @@ export default function Home() {
         <div className="mx-auto max-w-3xl">
           <Revelar className="text-center">
             <p className="text-sm font-semibold tracking-wide text-highlight-strong uppercase">
-              Dúvidas
+              {t(c.duvidas.rotulo)}
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-              Perguntas frequentes
+              {t(c.duvidas.titulo)}
             </h2>
           </Revelar>
           <div className="mt-10 flex flex-col gap-3">
-            {PERGUNTAS.map((q, i) => (
-              <Revelar key={q.p} atraso={i * 60}>
+            {c.duvidas.perguntas.map((q, i) => (
+              <Revelar key={i} atraso={i * 60}>
                 <details className="group rounded-2xl bg-card ring-1 ring-foreground/10 transition-shadow open:shadow-lg">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-                    {q.p}
+                    {t(q.pergunta)}
                     <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform duration-300 group-open:rotate-180" />
                   </summary>
-                  <p className="px-5 pb-5 text-muted-foreground">{q.r}</p>
+                  <p className="px-5 pb-5 whitespace-pre-line text-muted-foreground">
+                    {t(q.resposta)}
+                  </p>
                 </details>
               </Revelar>
             ))}
@@ -565,13 +467,12 @@ export default function Home() {
           <div className="relative flex flex-col items-center gap-5">
             <ShieldCheck className="size-10 text-highlight" />
             <h2 className="max-w-2xl text-3xl font-bold tracking-tight sm:text-5xl">
-              Descubra hoje quanto você lucra de verdade
+              {t(c.final.titulo)}
             </h2>
             <p className="max-w-xl text-primary-foreground/85">
-              Comece com os seus produtos de verdade. Em poucos minutos você
-              sabe se o seu preço paga as contas.
+              {t(c.final.texto)}
             </p>
-            <LinkCadastro>Testar {DIAS_TESTE_GRATIS} dias grátis</LinkCadastro>
+            <LinkCadastro>{t(c.final.botao)}</LinkCadastro>
           </div>
         </Revelar>
       </section>

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   ChefHat,
   LayoutDashboard,
+  PanelsTopLeft,
   Settings,
   UserRound,
   Users,
@@ -44,6 +45,7 @@ export const NAVEGACAO_ADMIN: { grupo: string; itens: Item[] }[] = [
         titulo: "Pix e WhatsApp",
         icone: Settings,
       },
+      { href: "/admin/landing", titulo: "Página inicial", icone: PanelsTopLeft },
       { href: "/admin/perfil", titulo: "Meu perfil", icone: UserRound },
     ],
   },
