@@ -20,7 +20,7 @@ import { iniciais } from "@/lib/texto";
 export function MenuUsuario({
   usuario,
 }: {
-  usuario: { nome: string; email: string };
+  usuario: { nome: string; email: string; foto?: string | null };
 }) {
   const router = useRouter();
   const [saindo, setSaindo] = useState(false);
@@ -38,9 +38,18 @@ export function MenuUsuario({
         className="flex items-center gap-2.5 rounded-full p-0.5 pr-2 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-muted"
         aria-label={`Conta de ${usuario.nome}`}
       >
-        <span className="flex size-9 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-          {iniciais(usuario.nome)}
-        </span>
+        {usuario.foto ? (
+          // eslint-disable-next-line @next/next/no-img-element -- foto do R2 (ou da conta Google)
+          <img
+            src={usuario.foto}
+            alt=""
+            className="size-9 rounded-full object-cover ring-1 ring-border"
+          />
+        ) : (
+          <span className="flex size-9 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+            {iniciais(usuario.nome)}
+          </span>
+        )}
         <span className="hidden max-w-40 truncate text-sm font-medium sm:block">
           {usuario.nome.split(" ")[0]}
         </span>

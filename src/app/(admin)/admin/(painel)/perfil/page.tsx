@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { db } from "@/db";
 import { contasAcesso, sessoes, usuarios } from "@/db/schema";
 import { obterSessao } from "@/lib/negocio-atual";
+import { fotoDoUsuario, r2Configurado } from "@/lib/r2";
 import { exigirSuperAdmin } from "@/lib/superadmin";
 
 import { TelaPerfilAdmin } from "./tela-perfil-admin";
@@ -41,6 +42,7 @@ async function Conteudo() {
         cpf: usuarios.cpf,
         pais: usuarios.pais,
         criadoEm: usuarios.createdAt,
+        imagem: usuarios.image,
       })
       .from(usuarios)
       .where(eq(usuarios.id, admin.id)),
@@ -63,7 +65,9 @@ async function Conteudo() {
         cpf: u.cpf ?? "",
         pais: u.pais,
         criadoEm: u.criadoEm.toISOString(),
+        foto: fotoDoUsuario(u.imagem),
       }}
+      fotosAtivas={r2Configurado()}
       acesso={{
         temSenha: contas.some((c) => c.provedor === "credential"),
         temGoogle: contas.some((c) => c.provedor === "google"),

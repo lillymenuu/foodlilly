@@ -14,6 +14,7 @@ import {
   MenuAdmin,
   MenuAdminAtual,
 } from "@/app/(admin)/admin/_componentes/menu-admin";
+import { fotoDoUsuario } from "@/lib/r2";
 import { MenuUsuario } from "@/app/(admin)/admin/_componentes/menu-usuario";
 import { carregarClientes } from "@/app/(admin)/admin/dados";
 import { avisosAdmin } from "@/app/(admin)/admin/indicadores";
@@ -60,7 +61,13 @@ async function AcoesCabecalho() {
   return (
     <div className="flex items-center gap-2 sm:gap-3">
       <AvisosAdmin avisos={avisosAdmin(clientes)} />
-      <MenuUsuario usuario={{ nome: usuario.name, email: usuario.email }} />
+      <MenuUsuario
+        usuario={{
+          nome: usuario.name,
+          email: usuario.email,
+          foto: fotoDoUsuario(usuario.image),
+        }}
+      />
     </div>
   );
 }

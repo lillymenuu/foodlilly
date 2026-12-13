@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { CampoAcesso, CampoSenha } from "@/components/acesso";
+import { CampoFoto } from "@/components/campo-foto";
 import { Bandeira } from "@/components/bandeira";
 import { Aviso } from "@/components/formulario";
 import { ModalCabecalho } from "@/components/modal-cabecalho";
@@ -33,7 +34,7 @@ import { iniciais } from "@/lib/texto";
 
 import { telefoneTexto } from "@/app/(admin)/admin/tipos";
 
-import { salvarPerfilAdmin } from "./actions";
+import { removerFotoAdmin, salvarFotoAdmin, salvarPerfilAdmin } from "./actions";
 
 type Usuario = {
   nome: string;
@@ -42,6 +43,8 @@ type Usuario = {
   cpf: string;
   pais: string;
   criadoEm: string;
+  /** Endereço da foto (R2 ou conta Google); nulo = iniciais. */
+  foto: string | null;
 };
 
 type Acesso = {
@@ -73,9 +76,12 @@ const dataHora = (iso: string) =>
 export function TelaPerfilAdmin({
   usuario,
   acesso,
+  fotosAtivas,
 }: {
   usuario: Usuario;
   acesso: Acesso;
+  /** O envio de fotos está configurado (R2). */
+  fotosAtivas: boolean;
 }) {
   const [modal, setModal] = useState<"dados" | "senha" | null>(null);
   const pais = paisPorCodigo(usuario.pais);
@@ -107,9 +113,20 @@ export function TelaPerfilAdmin({
           }
         >
           <div className="flex items-center gap-5">
-            <span className="flex size-20 shrink-0 items-center justify-center rounded-full bg-primary-soft text-2xl font-semibold text-primary ring-1 ring-border">
-              {iniciais(usuario.nome)}
-            </span>
+            {usuario.foto || fotosAtivas ? (
+              <CampoFoto
+                url={usuario.foto}
+                nome="seu perfil"
+                ativo={fotosAtivas}
+                onEnviar={salvarFotoAdmin}
+                onRemover={removerFotoAdmin}
+                className="size-20 shrink-0 rounded-full"
+              />
+            ) : (
+              <span className="flex size-20 shrink-0 items-center justify-center rounded-full bg-primary-soft text-2xl font-semibold text-primary ring-1 ring-border">
+                {iniciais(usuario.nome)}
+              </span>
+            )}
             <div className="min-w-0">
               <p className="truncate text-lg font-semibold">{usuario.nome}</p>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
