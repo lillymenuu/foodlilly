@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -26,6 +26,7 @@ import {
   VazioCadastro,
 } from "@/components/cadastro";
 import { SelectNativo } from "@/components/cadastro/select-nativo";
+import { Paginacao } from "@/app/(app)/modulo-estoque/_comum/pecas";
 import { notificar } from "@/components/notificacoes";
 import { Button } from "@/components/ui/button";
 import { formatarMoeda, formatarPercentual } from "@/lib/numero-br";
@@ -57,6 +58,9 @@ export type ItemLista = {
 
 type Visao = "grade" | "lista";
 const CHAVE_VISAO = "foodlilly:fichas-visao";
+
+/** Cards por página (3 linhas de 5 na tela larga), como nos Insumos. */
+const POR_PAGINA = 15;
 
 function lerVisao(): Visao {
   try {
@@ -102,6 +106,8 @@ export function ListaFichas({
   const [ordem, setOrdem] = useState<Ordem>("nome-asc");
   const [soFavoritos, setSoFavoritos] = useState(false);
   const [categoria, setCategoria] = useState("");
+  const [pagina, setPagina] = useState(1);
+  const topoLista = useRef<HTMLElement>(null);
   const [modal, setModal] = useState<
     | { tipo: "nova" }
     | { tipo: "editar"; categoria: CategoriaFicha }
@@ -153,6 +159,25 @@ export function ListaFichas({
           return b.atualizadoEm.localeCompare(a.atualizadoEm);
       }
     });
+
+  const totalPaginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
+  // Depois de excluir ou filtrar, fica na última página que existe.
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const daPagina = visiveis.slice(
+    (paginaAtual - 1) * POR_PAGINA,
+    paginaAtual * POR_PAGINA,
+  );
+  /** Busca, ordem e filtros novos começam da página 1. */
+  const naPrimeira =
+    <T,>(set: (v: T) => void) =>
+    (v: T) => {
+      set(v);
+      setPagina(1);
+    };
+  function irPara(p: number) {
+    setPagina(p);
+    topoLista.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   function favoritar(item: ItemLista) {
     setAcaoEm(item.id);
@@ -230,23 +255,23 @@ export function ListaFichas({
             : undefined
         }
         busca={busca}
-        onBusca={setBusca}
+        onBusca={naPrimeira(setBusca)}
         placeholderBusca={`Buscar ${info.plural}...`}
         ordens={ordens}
         ordem={ordem}
-        onOrdem={setOrdem}
+        onOrdem={naPrimeira(setOrdem)}
         onNovo={() => router.push(`${BASE}/${info.segmento}/nova`)}
       />
 
       {aba === "lista" ? (
-        <section className="flex flex-col gap-4">
+        <section ref={topoLista} className="flex scroll-mt-20 flex-col gap-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Button
               type="button"
               variant="outline"
               size="lg"
               aria-pressed={soFavoritos}
-              onClick={() => setSoFavoritos((v) => !v)}
+              onClick={() => naPrimeira(setSoFavoritos)(!soFavoritos)}
               className={cn(
                 "h-10",
                 soFavoritos &&
@@ -266,7 +291,7 @@ export function ListaFichas({
               <SelectNativo
                 id="filtro-categoria"
                 value={categoria}
-                onChange={(e) => setCategoria(e.target.value)}
+                onChange={(e) => naPrimeira(setCategoria)(e.target.value)}
               >
                 <option value="">Todas as categorias</option>
                 {categorias.map((c) => (
@@ -322,11 +347,11 @@ export function ListaFichas({
             <ul
               className={
                 visao === "grade"
-                  ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                  ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3 min-[1100px]:grid-cols-4 xl:grid-cols-5"
                   : "flex flex-col gap-2"
               }
             >
-              {visiveis.map((item) => (
+              {daPagina.map((item) => (
                 <CardFicha
                   key={item.id}
                   item={item}
@@ -341,7 +366,18 @@ export function ListaFichas({
                 />
               ))}
             </ul>
-          ) : (
+          ) : null}
+          {visiveis.length > 0 && totalPaginas > 1 && (
+            <Paginacao
+              pagina={paginaAtual}
+              total={totalPaginas}
+              inicio={(paginaAtual - 1) * POR_PAGINA + 1}
+              fim={Math.min(paginaAtual * POR_PAGINA, visiveis.length)}
+              itens={visiveis.length}
+              onPagina={irPara}
+            />
+          )}
+          {!visiveis.length && (
             <VazioCadastro
               icone={info.icone}
               busca={
@@ -358,6 +394,7 @@ export function ListaFichas({
                 setBusca("");
                 setSoFavoritos(false);
                 setCategoria("");
+                setPagina(1);
               }}
               onNovo={() => router.push(`${BASE}/${info.segmento}/nova`)}
             />
@@ -575,7 +612,7 @@ function CardFicha({
       >
         <FileText data-icon="inline-start" />
         {largo ? (
-          "Ver ficha técnica"
+          "Ver ficha"
         ) : (
           <span className="max-sm:sr-only">Ver ficha</span>
         )}
@@ -657,6 +694,9 @@ function CardFicha({
     );
   }
 
+  // Grade: cabe em ~190 px (5 colunas a partir de 1280 px).
+  const botaoFaixa =
+    "flex size-8 items-center justify-center rounded-lg bg-white/15 text-primary-foreground transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-highlight focus-visible:outline-none disabled:opacity-60";
   return (
     <li
       className={cn(
@@ -665,29 +705,78 @@ function CardFicha({
         "focus-within:-translate-y-1 focus-within:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:focus-within:translate-y-0",
       )}
     >
-      <div className="relative flex h-24 items-center justify-center bg-gradient-to-br from-primary to-primary-strong text-primary-foreground/30">
-        <info.icone className="size-12" />
-        {item.favorito && (
+      <div className="relative flex h-20 items-center justify-center bg-gradient-to-br from-primary to-primary-strong text-primary-foreground/30">
+        <info.icone className="size-10" />
+        <button
+          type="button"
+          onClick={onFavoritar}
+          disabled={ocupado}
+          aria-pressed={item.favorito}
+          aria-label={
+            item.favorito
+              ? `Remover ${item.nome} dos favoritos`
+              : `Favoritar ${item.nome}`
+          }
+          title={item.favorito ? "Remover dos favoritos" : "Favoritar"}
+          className={cn(botaoFaixa, "absolute top-2 left-2")}
+        >
           <Star
-            className="absolute top-3 left-3 size-4 fill-highlight text-highlight"
-            aria-label="Favorito"
+            className={cn(
+              "size-4",
+              item.favorito && "fill-highlight text-highlight",
+            )}
           />
-        )}
-        {marketplace && (
-          <div className="absolute top-2.5 right-2.5 left-9 flex justify-end">
-            {marketplace}
-          </div>
-        )}
+        </button>
+        <button
+          type="button"
+          onClick={onDuplicar}
+          disabled={ocupado}
+          aria-label={`Duplicar ${item.nome}`}
+          title="Duplicar"
+          className={cn(botaoFaixa, "absolute top-2 right-2")}
+        >
+          {ocupado ? (
+            <LoaderCircle className="size-4 animate-spin" />
+          ) : (
+            <Copy className="size-4" />
+          )}
+        </button>
       </div>
-      <div className="flex flex-1 flex-col gap-3 p-4">
+      <div className="flex flex-1 flex-col gap-3 p-3.5">
         <div className="min-w-0">
-          <h3 className="truncate font-semibold" title={item.nome}>
+          <h3 className="line-clamp-2 leading-snug font-semibold" title={item.nome}>
             {item.nome}
           </h3>
           <p className="truncate text-xs text-muted-foreground">{categoria}</p>
         </div>
-        {metricasDl(false)}
-        {acoes(true)}
+        {marketplace && <div className="-mt-1 min-w-0">{marketplace}</div>}
+        <dl className="flex flex-col gap-0.5 rounded-lg bg-muted px-2.5 py-1.5 text-xs">
+          {metricas.map((m) => (
+            <div
+              key={m.rotulo}
+              className="flex items-baseline justify-between gap-2"
+            >
+              <dt className="text-muted-foreground">{m.rotulo}</dt>
+              <dd
+                className={cn(
+                  "truncate font-semibold tabular-nums",
+                  m.destaque && "text-success",
+                )}
+                title={m.valor}
+              >
+                {m.valor}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <Button
+          variant="highlight"
+          className="mt-auto h-9 w-full"
+          render={<Link href={`${BASE}/ficha/${item.id}`} />}
+        >
+          <FileText data-icon="inline-start" />
+          Ver ficha técnica
+        </Button>
       </div>
       {classe && (
         <p
