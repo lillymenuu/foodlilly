@@ -77,7 +77,7 @@ export function MenuUsuarioApp({
   usuario,
   whatsapp,
 }: {
-  usuario: { nome: string; email: string };
+  usuario: { nome: string; email: string; foto?: string | null };
   /** WhatsApp do suporte (só dígitos, com DDI); sem ele, o item não aparece. */
   whatsapp: string | null;
 }) {
@@ -98,9 +98,18 @@ export function MenuUsuarioApp({
         className="group flex items-center gap-3 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`Conta de ${usuario.nome}`}
       >
-        <span className="flex size-11 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary">
-          {iniciais(usuario.nome)}
-        </span>
+        {usuario.foto ? (
+          // eslint-disable-next-line @next/next/no-img-element -- foto do R2 (ou da conta Google)
+          <img
+            src={usuario.foto}
+            alt=""
+            className="size-11 shrink-0 rounded-full object-cover ring-1 ring-foreground/10"
+          />
+        ) : (
+          <span className="flex size-11 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary">
+            {iniciais(usuario.nome)}
+          </span>
+        )}
         <span className="hidden max-w-36 truncate text-sm font-medium sm:block">
           {primeiro}
         </span>

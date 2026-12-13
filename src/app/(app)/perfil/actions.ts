@@ -15,6 +15,12 @@ import {
   somenteDigitos,
 } from "@/lib/cadastro";
 import { obterNegocioAtual, obterUsuarioAtual } from "@/lib/negocio-atual";
+import {
+  apagarFotoDoUsuario,
+  apagarObjeto,
+  fotoDoUsuario,
+  receberFoto,
+} from "@/lib/r2";
 
 type Resultado =
   | { ok: true }
@@ -118,5 +124,43 @@ export async function criarSenha(dados: unknown): Promise<Resultado> {
   } catch {
     return { ok: false, mensagem: "Não foi possível criar a senha agora." };
   }
+  return { ok: true };
+}
+
+/** Foto do perfil (aparece no menu do topo). Grava na hora, sem depender do Salvar. */
+export async function salvarFotoPerfil(
+  dados: FormData,
+): Promise<{ ok: true; url?: string } | { ok: false; mensagem: string }> {
+  const usuario = await obterUsuarioAtual();
+  const r = await receberFoto(dados, `usuarios/${usuario.id}`);
+  if (!r.ok) return r;
+  try {
+    await db
+      .update(usuarios)
+      .set({ image: r.caminho, updatedAt: new Date() })
+      .where(eq(usuarios.id, usuario.id));
+  } catch (erro) {
+    console.error("Erro ao salvar foto do perfil", erro);
+    await apagarObjeto(r.caminho);
+    return { ok: false, mensagem: "Não foi possível salvar. Tente novamente." };
+  }
+  await apagarFotoDoUsuario(usuario.image);
+  refresh();
+  return { ok: true, url: fotoDoUsuario(r.caminho) ?? undefined };
+}
+
+export async function removerFotoPerfil(): Promise<Resultado> {
+  const usuario = await obterUsuarioAtual();
+  try {
+    await db
+      .update(usuarios)
+      .set({ image: null, updatedAt: new Date() })
+      .where(eq(usuarios.id, usuario.id));
+  } catch (erro) {
+    console.error("Erro ao remover foto do perfil", erro);
+    return { ok: false, mensagem: "Não foi possível remover. Tente novamente." };
+  }
+  await apagarFotoDoUsuario(usuario.image);
+  refresh();
   return { ok: true };
 }

@@ -18,10 +18,8 @@ import {
 import { garantirNegocioQuery, obterNegocioAtualId } from "@/lib/negocio-atual";
 import {
   apagarObjeto,
-  enviarObjeto,
   r2Configurado,
-  TAMANHO_MAXIMO_FOTO,
-  tipoDaImagem,
+  receberFoto,
   urlPublica,
 } from "@/lib/r2";
 import { errosPorCampo, type ResultadoSalvar } from "@/lib/validacao";
@@ -561,37 +559,21 @@ export async function salvarFotoFicha(
     .limit(1);
   if (!atual) return NAO_ENCONTRADA;
 
-  const arquivo = dados.get("foto");
-  if (!(arquivo instanceof File) || arquivo.size === 0)
-    return { ok: false, mensagem: "Escolha uma foto." };
-  if (arquivo.size > TAMANHO_MAXIMO_FOTO)
-    return { ok: false, mensagem: "A foto é grande demais. Tente outra." };
-  const corpo = await arquivo.arrayBuffer();
-  const formato = tipoDaImagem(new Uint8Array(corpo.slice(0, 16)));
-  if (!formato)
-    return {
-      ok: false,
-      mensagem: "Formato não aceito. Use uma foto JPG, PNG ou WebP.",
-    };
-
-  const caminho = `negocios/${negocioId}/fichas/${fichaId}/${crypto.randomUUID()}.${formato.extensao}`;
+  const r = await receberFoto(dados, `negocios/${negocioId}/fichas/${fichaId}`);
+  if (!r.ok) return r;
   try {
-    await enviarObjeto(caminho, corpo, formato.tipo);
     await db
       .update(fichas)
-      .set({ foto: caminho })
+      .set({ foto: r.caminho })
       .where(and(eq(fichas.id, fichaId), eq(fichas.negocioId, negocioId)));
   } catch (erro) {
     console.error("Erro ao salvar foto da ficha", erro);
-    await apagarObjeto(caminho);
-    return {
-      ok: false,
-      mensagem: "Não foi possível enviar a foto. Tente novamente.",
-    };
+    await apagarObjeto(r.caminho);
+    return FALHA;
   }
   await apagarObjeto(atual.foto);
   refresh();
-  return { ok: true, url: urlPublica(caminho) ?? undefined };
+  return { ok: true, url: urlPublica(r.caminho) ?? undefined };
 }
 
 export async function removerFotoFicha(

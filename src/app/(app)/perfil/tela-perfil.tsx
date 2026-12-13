@@ -19,6 +19,7 @@ import { cn } from "cn";
 
 import { CampoAcesso, CampoSenha } from "@/components/acesso";
 import { Bandeira } from "@/components/bandeira";
+import { CampoFoto } from "@/components/campo-foto";
 import { notificar } from "@/components/notificacoes";
 import { SelectNativo } from "@/components/cadastro/select-nativo";
 import { Button } from "@/components/ui/button";
@@ -33,7 +34,13 @@ import { iniciais } from "@/lib/texto";
 import { authClient } from "@/lib/auth-client";
 import { SENHA_MINIMA } from "@/lib/cadastro";
 
-import { criarSenha, salvarDadosPessoais, salvarNegocio } from "./actions";
+import {
+  criarSenha,
+  removerFotoPerfil,
+  salvarDadosPessoais,
+  salvarFotoPerfil,
+  salvarNegocio,
+} from "./actions";
 
 type ResultadoSenha =
   | { ok: true }
@@ -75,7 +82,11 @@ type Props = {
     telefone: string;
     cpf: string;
     criadoEm: string;
+    /** Endereço da foto (R2 ou conta Google); nulo = iniciais. */
+    foto: string | null;
   };
+  /** O envio de fotos está configurado (R2). */
+  fotosAtivas: boolean;
   negocio: { nome: string };
   temSenha: boolean;
   temGoogle: boolean;
@@ -101,6 +112,7 @@ export function TelaPerfil({
   temSenha,
   temGoogle,
   acesso,
+  fotosAtivas,
 }: Props) {
   return (
     <>
@@ -110,9 +122,18 @@ export function TelaPerfil({
           className="pointer-events-none absolute -top-20 -right-16 size-64 rounded-full bg-highlight/15 blur-2xl"
         />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center">
-          <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-highlight text-xl font-bold text-highlight-foreground shadow-lg shadow-black/20">
-            {iniciais(usuario.nome)}
-          </span>
+          {usuario.foto ? (
+            // eslint-disable-next-line @next/next/no-img-element -- foto do R2 (ou da conta Google)
+            <img
+              src={usuario.foto}
+              alt=""
+              className="size-16 shrink-0 rounded-full object-cover shadow-lg ring-2 shadow-black/20 ring-white/80"
+            />
+          ) : (
+            <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-highlight text-xl font-bold text-highlight-foreground shadow-lg shadow-black/20">
+              {iniciais(usuario.nome)}
+            </span>
+          )}
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
               {usuario.nome}
@@ -129,7 +150,7 @@ export function TelaPerfil({
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <DadosPessoais usuario={usuario} />
+        <DadosPessoais usuario={usuario} fotosAtivas={fotosAtivas} />
         <div className="flex flex-col gap-4">
           <DadosNegocio negocio={negocio} />
           <Senha temSenha={temSenha} temGoogle={temGoogle} />
@@ -220,7 +241,13 @@ function BotaoSalvar({
   );
 }
 
-function DadosPessoais({ usuario }: { usuario: Props["usuario"] }) {
+function DadosPessoais({
+  usuario,
+  fotosAtivas,
+}: {
+  usuario: Props["usuario"];
+  fotosAtivas: boolean;
+}) {
   const inicial = {
     name: usuario.nome,
     pais: usuario.pais,
@@ -265,6 +292,22 @@ function DadosPessoais({ usuario }: { usuario: Props["usuario"] }) {
           });
         }}
       >
+        <div className="flex items-center gap-4">
+          <CampoFoto
+            url={usuario.foto}
+            nome="seu perfil"
+            ativo={fotosAtivas}
+            onEnviar={salvarFotoPerfil}
+            onRemover={removerFotoPerfil}
+            className="size-20 rounded-full"
+          />
+          <div className="min-w-0">
+            <p className="text-sm font-medium">Foto do perfil</p>
+            <p className="text-xs text-muted-foreground">
+              Aparece no menu do topo. Toque na foto para trocar ou remover.
+            </p>
+          </div>
+        </div>
         <CampoAcesso
           id="perfil-name"
           rotulo="Nome completo"

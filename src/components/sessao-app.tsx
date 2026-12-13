@@ -12,6 +12,7 @@ import {
   obterSessao,
   semAcesso,
 } from "@/lib/negocio-atual";
+import { fotoDoUsuario } from "@/lib/r2";
 
 /** Menu lateral da área logada (sem sessão, vai para o login). */
 export async function SidebarSessao() {
@@ -34,7 +35,11 @@ export async function UsuarioCabecalho() {
   const config = await obterConfiguracoes();
   return (
     <MenuUsuarioApp
-      usuario={{ nome: sessao.user.name, email: sessao.user.email }}
+      usuario={{
+        nome: sessao.user.name,
+        email: sessao.user.email,
+        foto: fotoDoUsuario(sessao.user.image),
+      }}
       whatsapp={config.whatsapp}
     />
   );

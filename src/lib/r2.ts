@@ -107,3 +107,54 @@ export function tipoDaImagem(bytes: Uint8Array) {
 
 /** Tamanho máximo que o servidor aceita (a foto já vem reduzida pelo navegador). */
 export const TAMANHO_MAXIMO_FOTO = 1.5 * 1024 * 1024;
+
+/**
+ * Confere a foto enviada (campo "foto" do FormData: tamanho e formato pelos bytes)
+ * e grava em `<pasta>/<uuid>.<ext>`. Devolve o caminho gravado ou o motivo da recusa.
+ */
+export async function receberFoto(
+  dados: FormData,
+  pasta: string,
+): Promise<{ ok: true; caminho: string } | { ok: false; mensagem: string }> {
+  if (!r2Configurado())
+    return {
+      ok: false,
+      mensagem: "O envio de fotos ainda não foi configurado no sistema.",
+    };
+  const arquivo = dados.get("foto");
+  if (!(arquivo instanceof File) || arquivo.size === 0)
+    return { ok: false, mensagem: "Escolha uma foto." };
+  if (arquivo.size > TAMANHO_MAXIMO_FOTO)
+    return { ok: false, mensagem: "A foto é grande demais. Tente outra." };
+  const corpo = await arquivo.arrayBuffer();
+  const formato = tipoDaImagem(new Uint8Array(corpo.slice(0, 16)));
+  if (!formato)
+    return {
+      ok: false,
+      mensagem: "Formato não aceito. Use uma foto JPG, PNG ou WebP.",
+    };
+  const caminho = `${pasta}/${crypto.randomUUID()}.${formato.extensao}`;
+  try {
+    await enviarObjeto(caminho, corpo, formato.tipo);
+  } catch (erro) {
+    console.error("Erro ao enviar foto", erro);
+    return {
+      ok: false,
+      mensagem: "Não foi possível enviar a foto. Tente novamente.",
+    };
+  }
+  return { ok: true, caminho };
+}
+
+/**
+ * Foto do usuário (`usuarios.imagem`): caminho no R2 (enviada pelo Perfil) ou
+ * endereço completo (foto da conta Google).
+ */
+export function fotoDoUsuario(imagem: string | null | undefined) {
+  if (!imagem) return null;
+  return /^https?:\/\//.test(imagem) ? imagem : urlPublica(imagem);
+}
+
+/** Apaga a foto do usuário só quando ela está no R2 (a do Google não é nossa). */
+export const apagarFotoDoUsuario = (imagem: string | null | undefined) =>
+  imagem && !/^https?:\/\//.test(imagem) ? apagarObjeto(imagem) : undefined;

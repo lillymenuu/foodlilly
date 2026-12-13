@@ -12,6 +12,7 @@ import {
   obterNegocioAtual,
   obterUsuarioAtual,
 } from "@/lib/negocio-atual";
+import { fotoDoUsuario, r2Configurado } from "@/lib/r2";
 
 import { TelaPerfil } from "./tela-perfil";
 
@@ -50,7 +51,9 @@ async function Conteudo() {
         telefone: usuario.telefone ?? "",
         cpf: usuario.cpf ?? "",
         criadoEm: usuario.createdAt.toISOString(),
+        foto: fotoDoUsuario(usuario.image),
       }}
+      fotosAtivas={r2Configurado()}
       negocio={{ nome: negocio.nome }}
       temSenha={contas.some((c) => c.provedor === "credential")}
       temGoogle={contas.some((c) => c.provedor === "google")}
