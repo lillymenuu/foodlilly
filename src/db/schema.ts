@@ -1057,3 +1057,109 @@ export const etiquetasEmitidas = pgTable(
   },
   (t) => [index("etiquetas_emitidas_negocio_idx").on(t.negocioId, t.criadoEm)],
 );
+
+// ---------------------------------------------------------------- Encomendas
+
+/** Data importante do cliente (aniversário etc.): dia e mês, ano opcional. */
+export type DataImportante = { descricao: string; dia: number; mes: number; ano?: number | null };
+
+export const ENTREGAS = ["retirada", "entrega"] as const;
+export const PRODUCAO_ENCOMENDA = ["aguardando", "em_producao", "pronto"] as const;
+
+/** Clientes das encomendas (quem compra do negócio). */
+export const clientes = pgTable(
+  "clientes",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    nome: text().notNull(),
+    /** Só dígitos (com DDD). */
+    whatsapp: text(),
+    instagram: text(),
+    empresa: text(),
+    telefone: text(),
+    email: text(),
+    endereco: text(),
+    datas: jsonb().$type<DataImportante[]>().notNull().default([]),
+    sabores: jsonb().$type<string[]>().notNull().default([]),
+    restricoes: jsonb().$type<string[]>().notNull().default([]),
+    entregaPreferida: text("entrega_preferida", { enum: ENTREGAS }),
+    observacoes: text(),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("clientes_negocio_idx").on(t.negocioId)],
+);
+
+/** Encomendas (pedidos) dos clientes. O total fica gravado para os relatórios. */
+export const encomendas = pgTable(
+  "encomendas",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    /** Número sequencial do negócio (#1, #2...). */
+    numero: integer().notNull(),
+    clienteId: uuid("cliente_id").references(() => clientes.id, { onDelete: "set null" }),
+    /** Nome do cliente no momento do pedido (fica se o cliente for excluído). */
+    clienteNome: text("cliente_nome"),
+    dataPedido: date("data_pedido", { mode: "string" }).notNull(),
+    dataEntrega: date("data_entrega", { mode: "string" }).notNull(),
+    /** "HH:MM". */
+    horaEntrega: text("hora_entrega"),
+    tipoEntrega: text("tipo_entrega", { enum: ENTREGAS }),
+    endereco: text(),
+    producao: text({ enum: PRODUCAO_ENCOMENDA }).notNull().default("aguardando"),
+    taxaEntrega: numeric("taxa_entrega", { precision: 12, scale: 2, mode: "number" }).notNull().default(0),
+    desconto: numeric({ precision: 12, scale: 2, mode: "number" }).notNull().default(0),
+    descontoTipo: text("desconto_tipo", { enum: ["valor", "percentual"] }).notNull().default("valor"),
+    valorRecebido: numeric("valor_recebido", { precision: 12, scale: 2, mode: "number" }).notNull().default(0),
+    total: numeric({ precision: 12, scale: 2, mode: "number" }).notNull().default(0),
+    obsCliente: text("obs_cliente"),
+    obsInterna: text("obs_interna"),
+    entregueEm: timestamp("entregue_em", { withTimezone: true }),
+    canceladaEm: timestamp("cancelada_em", { withTimezone: true }),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("encomendas_numero_unico").on(t.negocioId, t.numero),
+    index("encomendas_negocio_entrega_idx").on(t.negocioId, t.dataEntrega),
+    index("encomendas_cliente_idx").on(t.clienteId),
+  ],
+);
+
+/** Itens da encomenda: produto do Precificar (ficha) ou item livre. */
+export const encomendaItens = pgTable(
+  "encomenda_itens",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    encomendaId: uuid("encomenda_id")
+      .notNull()
+      .references(() => encomendas.id, { onDelete: "cascade" }),
+    fichaId: uuid("ficha_id").references(() => fichas.id, { onDelete: "set null" }),
+    nome: text().notNull(),
+    quantidade: numeric({ precision: 12, scale: 3, mode: "number" }).notNull(),
+    precoUnitario: numeric("preco_unitario", { precision: 12, scale: 2, mode: "number" }).notNull(),
+    ordem: integer().notNull().default(0),
+  },
+  (t) => [index("encomenda_itens_encomenda_idx").on(t.encomendaId)],
+);
+
+/** Linha do tempo da encomenda (criação, produção, pagamento, entrega...). */
+export const encomendaEventos = pgTable(
+  "encomenda_eventos",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    encomendaId: uuid("encomenda_id")
+      .notNull()
+      .references(() => encomendas.id, { onDelete: "cascade" }),
+    tipo: text().notNull(),
+    descricao: text().notNull(),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("encomenda_eventos_encomenda_idx").on(t.encomendaId, t.criadoEm)],
+);
