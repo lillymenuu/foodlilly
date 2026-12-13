@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 
-import { Paginacao, POR_PAGINA } from "@/app/(app)/modulo-estoque/_comum/pecas";
+import { Paginacao } from "@/app/(app)/modulo-estoque/_comum/pecas";
 import type { TipoFicha } from "@/app/(app)/modulo-precificacao/receitas/calculo";
 import { BASE, INFO_TIPO } from "@/app/(app)/modulo-precificacao/receitas/tipos";
 import { BannerCadastro, VazioCadastro } from "@/components/cadastro";
@@ -30,6 +30,9 @@ import {
   PENDENCIAS,
   type FichaProducao,
 } from "./tipos";
+
+/** Cards por página (o mesmo das fichas no Precificar e no Estoque). */
+const POR_PAGINA = 15;
 
 const ORDENS = {
   nome: "Nome (A–Z)",
