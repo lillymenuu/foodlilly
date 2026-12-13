@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Lock, Package, Pencil, Plus, Tag, Tags, Trash } from "lucide-react";
 import { cn } from "cn";
 
+import { Paginacao } from "@/app/(app)/modulo-estoque/_comum/pecas";
 import {
   BannerCadastro,
   CabecalhoLista,
@@ -32,6 +33,9 @@ const ordens = {
   categoria: "Categoria",
 };
 type Ordem = keyof typeof ordens;
+
+/** Cards por página (3 linhas de 5 na tela larga). */
+const POR_PAGINA = 15;
 type Aba = "insumos" | "categorias";
 
 type Modal =
@@ -54,6 +58,8 @@ export function TelaInsumos({
   const [busca, setBusca] = useState("");
   const [ordem, setOrdem] = useState<Ordem>("recentes");
   const [modal, setModal] = useState<Modal>(null);
+  const [pagina, setPagina] = useState(1);
+  const topoLista = useRef<HTMLElement>(null);
 
   const categoriasOrdenadas = [...categorias].sort(compararNome);
   const nomeCategoria = new Map(categorias.map((c) => [c.id, c.nome]));
@@ -91,6 +97,27 @@ export function TelaInsumos({
         );
     }
   });
+
+  const totalPaginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
+  // Depois de excluir o último da página, fica na última que existe.
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const daPagina = visiveis.slice(
+    (paginaAtual - 1) * POR_PAGINA,
+    paginaAtual * POR_PAGINA,
+  );
+  // Busca e ordem novas começam da página 1.
+  const buscar = (v: string) => {
+    setBusca(v);
+    setPagina(1);
+  };
+  const ordenar = (v: Ordem) => {
+    setOrdem(v);
+    setPagina(1);
+  };
+  function irPara(p: number) {
+    setPagina(p);
+    topoLista.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   function concluir(titulo: string, descricao: string) {
     setModal(null);
@@ -134,11 +161,11 @@ export function TelaInsumos({
         abas={abas}
         semFerramentas={aba === "categorias"}
         busca={busca}
-        onBusca={setBusca}
+        onBusca={buscar}
         placeholderBusca="Buscar insumo, categoria ou código..."
         ordens={ordens}
         ordem={ordem}
-        onOrdem={setOrdem}
+        onOrdem={ordenar}
         onNovo={() => setModal({ tipo: "novo-insumo" })}
       />
 
@@ -187,7 +214,7 @@ export function TelaInsumos({
             ))}
           </dl>
 
-          <section className="flex flex-col gap-4">
+          <section ref={topoLista} className="flex scroll-mt-20 flex-col gap-4">
             <CabecalhoLista
               icone={Package}
               titulo="Insumos cadastrados"
@@ -199,7 +226,7 @@ export function TelaInsumos({
             />
             {visiveis.length ? (
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3 min-[1100px]:grid-cols-4 xl:grid-cols-5">
-                {visiveis.map((i) => (
+                {daPagina.map((i) => (
                   <CardInsumo
                     key={i.id}
                     insumo={i}
@@ -215,14 +242,25 @@ export function TelaInsumos({
                   />
                 ))}
               </ul>
-            ) : (
+            ) : null}
+            {visiveis.length > 0 && totalPaginas > 1 && (
+              <Paginacao
+                pagina={paginaAtual}
+                total={totalPaginas}
+                inicio={(paginaAtual - 1) * POR_PAGINA + 1}
+                fim={Math.min(paginaAtual * POR_PAGINA, visiveis.length)}
+                itens={visiveis.length}
+                onPagina={irPara}
+              />
+            )}
+            {!visiveis.length && (
               <VazioCadastro
                 icone={Package}
                 busca={termo ? busca : undefined}
                 textoVazio="Nenhum insumo cadastrado ainda."
                 dicaVazia="Cadastre farinhas, ovos, chocolates e embalagens com o valor que você paga. Eles serão usados no custo das receitas."
                 rotuloNovo="Novo insumo"
-                onLimpar={() => setBusca("")}
+                onLimpar={() => buscar("")}
                 onNovo={() => setModal({ tipo: "novo-insumo" })}
               />
             )}
