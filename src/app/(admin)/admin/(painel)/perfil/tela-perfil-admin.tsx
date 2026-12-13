@@ -504,7 +504,10 @@ function ModalSenha({ onFechar }: { onFechar: () => void }) {
 
   return (
     <Dialog open onOpenChange={(a) => !a && onFechar()}>
-      <DialogContent showCloseButton={false} className="gap-0 p-0 sm:max-w-md">
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-0 sm:max-w-md"
+      >
         <ModalCabecalho
           tipo="editar"
           icone={KeyRound}
