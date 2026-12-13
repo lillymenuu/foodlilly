@@ -1,0 +1,2 @@
+ALTER TABLE "lancamentos" ADD COLUMN "nfce_chave" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "lancamentos_nfce_unico" ON "lancamentos" USING btree ("negocio_id","nfce_chave") WHERE "lancamentos"."nfce_chave" is not null;

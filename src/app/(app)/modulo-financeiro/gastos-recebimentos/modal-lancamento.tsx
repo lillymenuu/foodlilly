@@ -70,8 +70,22 @@ export function ModalLancamento({
   hoje,
   onFechar,
   onConcluido,
+  inicial,
+  cupom,
 }: {
   lancamento?: Lancamento;
+  /** Valores para começar um lançamento novo (ex.: lidos do cupom fiscal). */
+  inicial?: {
+    valor?: number | null;
+    data?: string | null;
+    pessoa?: string;
+    descricao?: string;
+    principalChave?: string;
+    forma?: FormaPagamento;
+    pago?: boolean;
+  };
+  /** Cupom fiscal escaneado: vai junto ao salvar (impede lançar o mesmo duas vezes). */
+  cupom?: { chave: string; cnpj: string };
   grupoInicial: GrupoFinanceiro;
   contas: ContaOpcao[];
   contaInicial: string | null;
@@ -100,17 +114,21 @@ export function ModalLancamento({
       contas[0]?.id ??
       "",
   );
-  const [data, setData] = useState(l?.data ?? hoje);
-  const [valor, setValor] = useState(l ? paraTexto(l.valor, 2) : "");
-  const [pessoa, setPessoa] = useState(l?.pessoa ?? "");
-  const [forma, setForma] = useState<FormaPagamento | "">(
-    l?.formaPagamento ?? "",
+  const [data, setData] = useState(l?.data ?? inicial?.data ?? hoje);
+  const [valor, setValor] = useState(
+    l ? paraTexto(l.valor, 2) : inicial?.valor ? paraTexto(inicial.valor, 2) : "",
   );
-  const [descricao, setDescricao] = useState(l?.descricao ?? "");
-  const [principal, setPrincipal] = useState(principalInicial?.chave ?? "");
+  const [pessoa, setPessoa] = useState(l?.pessoa ?? inicial?.pessoa ?? "");
+  const [forma, setForma] = useState<FormaPagamento | "">(
+    l?.formaPagamento ?? inicial?.forma ?? "",
+  );
+  const [descricao, setDescricao] = useState(l?.descricao ?? inicial?.descricao ?? "");
+  const [principal, setPrincipal] = useState(
+    principalInicial?.chave ?? inicial?.principalChave ?? "",
+  );
   const [sub, setSub] = useState(subInicial?.id ?? "");
   const [subNova, setSubNova] = useState("");
-  const [pago, setPago] = useState(l?.pago ?? false);
+  const [pago, setPago] = useState(l?.pago ?? inicial?.pago ?? false);
   const [repeticao, setRepeticao] = useState<"" | "parcela" | "recorrente">("");
   const [vezes, setVezes] = useState(2);
   const [intervalo, setIntervalo] = useState<Intervalo>("mensal");
@@ -255,6 +273,7 @@ export function ModalLancamento({
       subcategoriaId: subEscolhida.id,
       subcategoriaNome: subEscolhida.nome,
       pago,
+      cupom: l ? undefined : cupom,
       repeticao:
         !l && repeticao
           ? {
@@ -317,7 +336,9 @@ export function ModalLancamento({
               <DialogTitle className="text-lg font-semibold">
                 {l
                   ? "Editar lançamento"
-                  : entrada
+                  : cupom
+                    ? "Lançar cupom fiscal"
+                    : entrada
                     ? "Novo recebimento"
                     : "Novo gasto"}
               </DialogTitle>

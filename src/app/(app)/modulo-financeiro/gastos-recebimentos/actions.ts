@@ -14,6 +14,7 @@ import {
   lancamentos,
 } from "@/db/schema";
 import { obterNegocioAtualId } from "@/lib/negocio-atual";
+import { cnpjFormatado, infoChave } from "@/lib/nfce";
 import { errosPorCampo, type ResultadoSalvar } from "@/lib/validacao";
 
 import {
@@ -55,6 +56,10 @@ const esquema = z
       .trim()
       .max(LIMITES_CATEGORIA.nome, "Nome muito longo."),
     pago: z.boolean(),
+    cupom: z
+      .object({ chave: z.string().regex(/^\d{44}$/), cnpj: z.string() })
+      .refine((c) => infoChave(c.chave)?.cnpj === c.cnpj, "Cupom inválido.")
+      .optional(),
     repeticao: z
       .object({
         tipo: z.enum(["parcela", "recorrente"]),
@@ -110,6 +115,35 @@ const NAO_ENCONTRADO: ResultadoSalvar = {
   ok: false,
   mensagem: "Lançamento não encontrado. Ele pode ter sido excluído.",
 };
+
+const CUPOM_REPETIDO: ResultadoSalvar = {
+  ok: false,
+  mensagem: "Este cupom já foi lançado.",
+};
+
+async function cupomJaLancado(negocioId: string, chave: string) {
+  const [l] = await db
+    .select({ id: lancamentos.id })
+    .from(lancamentos)
+    .where(and(eq(lancamentos.negocioId, negocioId), eq(lancamentos.nfceChave, chave)))
+    .limit(1);
+  return !!l;
+}
+
+/** Fornecedor com o CNPJ do cupom; sem ele, cadastra com o nome escolhido. */
+async function fornecedorDoCupom(negocioId: string, cnpj: string, nome: string) {
+  const [f] = await db
+    .select({ id: fornecedores.id })
+    .from(fornecedores)
+    .where(and(eq(fornecedores.negocioId, negocioId), eq(fornecedores.documento, cnpj)))
+    .limit(1);
+  if (f) return f.id;
+  const [novo] = await db
+    .insert(fornecedores)
+    .values({ negocioId, nome: nome || `Loja ${cnpjFormatado(cnpj)}`, documento: cnpj })
+    .returning({ id: fornecedores.id });
+  return novo.id;
+}
 
 /**
  * Confere a conta, garante a categoria principal e a subcategoria (criando as que vieram
@@ -249,8 +283,16 @@ export async function criarLancamento(
       erros: errosPorCampo(v.error),
     };
   try {
+    const cupom = v.data.cupom;
+    if (cupom && (await cupomJaLancado(negocioId, cupom.chave))) return CUPOM_REPETIDO;
     const r = await resolver(negocioId, v.data);
     if ("erro" in r) return r.erro!;
+    if (cupom) {
+      // A loja do cupom vira (ou já é) fornecedor, reconhecida pelo CNPJ.
+      const fornecedorId = await fornecedorDoCupom(negocioId, cupom.cnpj, v.data.pessoa);
+      r.colunas.fornecedorId = fornecedorId;
+      r.colunas.pessoaNome = null;
+    }
     const rep = v.data.repeticao;
     let linhas;
     if (!rep) {
@@ -281,10 +323,16 @@ export async function criarLancamento(
         serieTotal: rep.vezes,
       }));
     }
-    await db.insert(lancamentos).values(linhas);
+    // A chave do cupom fica só no primeiro (parcelas do mesmo cupom não repetem a chave).
+    await db
+      .insert(lancamentos)
+      .values(linhas.map((l, i) => (cupom && i === 0 ? { ...l, nfceChave: cupom.chave } : l)));
     refresh();
     return { ok: true, quantidade: linhas.length };
   } catch (e) {
+    // Dois envios ao mesmo tempo: o índice único da chave barra o segundo.
+    if (v.data.cupom && String((e as { cause?: { code?: string } })?.cause?.code ?? (e as { code?: string })?.code) === "23505")
+      return CUPOM_REPETIDO;
     console.error("Erro ao criar lançamento", e);
     return FALHA;
   }

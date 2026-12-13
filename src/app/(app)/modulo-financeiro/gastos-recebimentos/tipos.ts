@@ -53,6 +53,8 @@ export type DadosLancamento = {
   subcategoriaId: string;
   subcategoriaNome: string;
   pago: boolean;
+  /** Cupom fiscal escaneado (só ao criar): chave de acesso e CNPJ da loja. */
+  cupom?: { chave: string; cnpj: string };
   /** Só ao criar. */
   repeticao?: {
     tipo: "parcela" | "recorrente";
