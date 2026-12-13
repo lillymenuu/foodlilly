@@ -168,135 +168,154 @@ function Ficha({ item, inteira }: { item: FichaNaFolha; inteira?: boolean }) {
       : []),
   ];
 
-  return (
-    <article
-      className={cn(
-        "flex flex-col gap-[3mm] leading-snug",
-        inteira ? "text-[10pt]" : "text-[8.5pt]",
-      )}
-    >
-      <header className="flex gap-[5mm]">
-        <div className="min-w-0 flex-1">
-          <p className="text-[7pt] font-semibold tracking-wide text-primary uppercase">
-            Ficha de produção · {INFO_TIPO[f.tipo].singular}
-            {f.categoria ? ` · ${f.categoria}` : ""}
-          </p>
-          <h2
-            className={cn(
-              "font-bold tracking-tight",
-              inteira ? "text-[18pt] leading-tight" : "text-[14pt] leading-tight",
-            )}
-          >
-            {f.nome}
-          </h2>
-          {item.para && (
-            <p className="mt-[0.5mm] text-[7.5pt] text-muted-foreground">
-              Para: {item.para.join(", ")}
-            </p>
+  const cabecalho = (
+    <header className="flex">
+      <div className="min-w-0 flex-1">
+        <p className="text-[7pt] font-semibold tracking-wide text-primary uppercase">
+          Ficha de produção · {INFO_TIPO[f.tipo].singular}
+          {f.categoria ? ` · ${f.categoria}` : ""}
+        </p>
+        <h2
+          className={cn(
+            "font-bold tracking-tight",
+            inteira ? "text-[18pt] leading-tight" : "text-[14pt] leading-tight",
           )}
-          <dl className="mt-[2.5mm] flex flex-wrap gap-[1.5mm]">
-            {dados.map(([rotulo, valor]) => (
-              <div
-                key={rotulo}
-                className={cn(
-                  "flex items-center gap-[1mm] rounded-full px-[2.5mm] py-[0.8mm] text-[7.5pt]",
-                  rotulo === "Produzir"
-                    ? "bg-highlight-soft text-highlight-foreground"
-                    : "bg-primary-soft text-primary",
-                )}
-              >
-                {rotulo === "Tempo" ? (
-                  <Clock className="size-[3mm]" />
-                ) : rotulo === "Rende" ? (
-                  <Scale className="size-[3mm]" />
-                ) : null}
-                <dt>{rotulo}:</dt>
-                <dd className="font-semibold">{valor}</dd>
-              </div>
+        >
+          {f.nome}
+        </h2>
+        {item.para && (
+          <p className="mt-[0.5mm] text-[7.5pt] text-muted-foreground">
+            Para: {item.para.join(", ")}
+          </p>
+        )}
+        <dl className="mt-[2.5mm] flex flex-wrap gap-[1.5mm]">
+          {dados.map(([rotulo, valor]) => (
+            <div
+              key={rotulo}
+              className={cn(
+                "flex items-center gap-[1mm] rounded-full px-[2.5mm] py-[0.8mm] text-[7.5pt]",
+                rotulo === "Produzir"
+                  ? "bg-highlight-soft text-highlight-foreground"
+                  : "bg-primary-soft text-primary",
+              )}
+            >
+              {rotulo === "Tempo" ? (
+                <Clock className="size-[3mm]" />
+              ) : rotulo === "Rende" ? (
+                <Scale className="size-[3mm]" />
+              ) : null}
+              <dt>{rotulo}:</dt>
+              <dd className="font-semibold">{valor}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </header>
+  );
+
+  const itens = (
+    <div className="flex min-w-0 flex-col gap-[3mm]">
+      {(["receita", "ingrediente", "embalagem"] as const).map((grupo) => {
+        const linhas = f.itens.filter((i) => i.grupo === grupo);
+        if (!linhas.length) return null;
+        const S = SECOES[grupo];
+        return (
+          <section key={grupo}>
+            <Titulo icone={S.icone}>{S.titulo}</Titulo>
+            <ul className="divide-y divide-foreground/10">
+              {linhas.map((l, n) => {
+                const q = formatarQuantidade(l.quantidade * fator, l.unidade);
+                return (
+                  <li key={n} className="flex items-center gap-[2mm] py-[0.9mm]">
+                    <span className="size-[3mm] shrink-0 rounded-[0.6mm] border border-foreground/40" />
+                    <span className="min-w-0 flex-1">{l.nome}</span>
+                    <span className="shrink-0 tabular-nums">
+                      <b>{q.numero}</b> {q.unidade}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+      {f.equipamentos.length > 0 && (
+        <section>
+          <Titulo icone={Cog}>Equipamentos</Titulo>
+          <ul className="divide-y divide-foreground/10">
+            {f.equipamentos.map((e, n) => (
+              <li key={n} className="flex items-center gap-[2mm] py-[0.9mm]">
+                <span className="min-w-0 flex-1">{e.nome}</span>
+                <span className="shrink-0 tabular-nums">
+                  {formatarTempo(e.minutos)}
+                </span>
+              </li>
             ))}
-          </dl>
+          </ul>
+        </section>
+      )}
+      {!f.itens.length && (
+        <p className="rounded-[2mm] border border-dashed p-[2.5mm] text-muted-foreground">
+          Nenhum ingrediente na ficha técnica.
+        </p>
+      )}
+    </div>
+  );
+
+  const preparo = (
+    <section className="min-w-0">
+      <Titulo icone={ListOrdered}>Modo de preparo</Titulo>
+      {f.passos.length ? (
+        <ol className="flex flex-col gap-[1.8mm]">
+          {f.passos.map((passo, n) => (
+            <li key={n} className="flex gap-[2mm]">
+              <span className="flex size-[4.5mm] shrink-0 items-center justify-center rounded-full bg-primary text-[7pt] font-semibold text-primary-foreground">
+                {n + 1}
+              </span>
+              <span className="min-w-0 flex-1 whitespace-pre-wrap">{passo}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="rounded-[2mm] border border-dashed p-[2.5mm] text-muted-foreground">
+          Modo de preparo ainda não preenchido. Edite a ficha técnica para
+          adicionar o passo a passo.
+        </p>
+      )}
+    </section>
+  );
+
+  const classeArtigo = cn("leading-snug", inteira ? "text-[10pt]" : "text-[8.5pt]");
+
+  // Com foto: título e ingredientes à esquerda; foto grande e modo de preparo à direita.
+  if (f.foto)
+    return (
+      <article className={cn(classeArtigo, "grid grid-cols-2 gap-x-[6mm]")}>
+        <div className="flex min-w-0 flex-col gap-[3mm]">
+          {cabecalho}
+          <div className="border-t pt-[3mm]">{itens}</div>
         </div>
-        {f.foto && (
-          // eslint-disable-next-line @next/next/no-img-element -- foto do R2, também copiada para a impressão
+        <div className="flex min-w-0 flex-col gap-[3mm]">
+          {/* eslint-disable-next-line @next/next/no-img-element -- foto do R2, também copiada para a impressão */}
           <img
             src={f.foto}
             alt=""
             className={cn(
-              "shrink-0 rounded-[3mm] object-cover ring-1 ring-foreground/10",
-              inteira ? "size-[42mm]" : "size-[30mm]",
+              "w-full rounded-[3mm] object-cover ring-1 ring-foreground/10",
+              inteira ? "aspect-[15/16]" : "mx-auto aspect-[15/16] max-w-[78mm]",
             )}
           />
-        )}
-      </header>
-
-      <div className="grid grid-cols-2 gap-[6mm] border-t pt-[3mm]">
-        <div className="flex min-w-0 flex-col gap-[3mm]">
-          {(["receita", "ingrediente", "embalagem"] as const).map((grupo) => {
-            const linhas = f.itens.filter((i) => i.grupo === grupo);
-            if (!linhas.length) return null;
-            const S = SECOES[grupo];
-            return (
-              <section key={grupo}>
-                <Titulo icone={S.icone}>{S.titulo}</Titulo>
-                <ul className="divide-y divide-foreground/10">
-                  {linhas.map((l, n) => {
-                    const q = formatarQuantidade(l.quantidade * fator, l.unidade);
-                    return (
-                      <li key={n} className="flex items-center gap-[2mm] py-[0.9mm]">
-                        <span className="size-[3mm] shrink-0 rounded-[0.6mm] border border-foreground/40" />
-                        <span className="min-w-0 flex-1">{l.nome}</span>
-                        <span className="shrink-0 tabular-nums">
-                          <b>{q.numero}</b> {q.unidade}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            );
-          })}
-          {f.equipamentos.length > 0 && (
-            <section>
-              <Titulo icone={Cog}>Equipamentos</Titulo>
-              <ul className="divide-y divide-foreground/10">
-                {f.equipamentos.map((e, n) => (
-                  <li key={n} className="flex items-center gap-[2mm] py-[0.9mm]">
-                    <span className="min-w-0 flex-1">{e.nome}</span>
-                    <span className="shrink-0 tabular-nums">
-                      {formatarTempo(e.minutos)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {!f.itens.length && (
-            <p className="rounded-[2mm] border border-dashed p-[2.5mm] text-muted-foreground">
-              Nenhum ingrediente na ficha técnica.
-            </p>
-          )}
+          {preparo}
         </div>
+      </article>
+    );
 
-        <section className="min-w-0">
-          <Titulo icone={ListOrdered}>Modo de preparo</Titulo>
-          {f.passos.length ? (
-            <ol className="flex flex-col gap-[1.8mm]">
-              {f.passos.map((passo, n) => (
-                <li key={n} className="flex gap-[2mm]">
-                  <span className="flex size-[4.5mm] shrink-0 items-center justify-center rounded-full bg-primary text-[7pt] font-semibold text-primary-foreground">
-                    {n + 1}
-                  </span>
-                  <span className="min-w-0 flex-1 whitespace-pre-wrap">{passo}</span>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="rounded-[2mm] border border-dashed p-[2.5mm] text-muted-foreground">
-              Modo de preparo ainda não preenchido. Edite a ficha técnica para
-              adicionar o passo a passo.
-            </p>
-          )}
-        </section>
+  return (
+    <article className={cn(classeArtigo, "flex flex-col gap-[3mm]")}>
+      {cabecalho}
+      <div className="grid grid-cols-2 gap-[6mm] border-t pt-[3mm]">
+        {itens}
+        {preparo}
       </div>
     </article>
   );
