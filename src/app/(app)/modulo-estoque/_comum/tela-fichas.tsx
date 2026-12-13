@@ -26,7 +26,7 @@ import { compararNome, normalizar, plural } from "@/lib/texto";
 
 import { removerDoEstoque, type ResumoProducao } from "./actions";
 import { ModalBaixa, ModalDetalhes, ModalTransferir } from "./modais";
-import { avisoValidade, Nivel, Paginacao, POR_PAGINA } from "./pecas";
+import { avisoValidade, Nivel, Paginacao } from "./pecas";
 import {
   CONSUMOS,
   CONSUMOS_PRODUTO,
@@ -42,6 +42,9 @@ import {
   type Situacao,
 } from "./tipos";
 import { ModalConfigurarFicha, ModalProduzido, ModalProducao } from "./modais-ficha";
+
+/** Cards por página (o mesmo das fichas no Precificar). */
+const POR_PAGINA = 15;
 
 type ComEstoque = FichaEstoque & { cadastro: CadastroEstoque };
 const comCadastro = (p: FichaEstoque): p is ComEstoque => p.cadastro !== null;
