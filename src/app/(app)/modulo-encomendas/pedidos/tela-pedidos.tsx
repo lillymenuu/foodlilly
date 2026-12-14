@@ -54,6 +54,7 @@ import {
 } from "../_comum/actions";
 import { ModalEncomenda } from "../_comum/modal-encomenda";
 import { ModalOrdemProducao } from "../_comum/ordem-producao";
+import { FORMAS } from "../../modulo-financeiro/gastos-recebimentos/tipos";
 import type { ContextoEntrega } from "../_comum/entregas";
 import {
   dataBr,
@@ -74,6 +75,7 @@ import {
   type Cliente,
   type Encomenda,
   type Financeiro,
+  type FormaPagamento,
   type Producao,
   type ProdutoCatalogo,
 } from "../_comum/tipos";
@@ -100,6 +102,7 @@ type Modal =
   | { tipo: "excluir"; e: Encomenda }
   | { tipo: "tempo"; e: Encomenda }
   | { tipo: "ordem"; e: Encomenda }
+  | { tipo: "receber"; e: Encomenda }
   | null;
 
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
@@ -468,7 +471,7 @@ export function TelaPedidos({
           item="encomenda"
           genero="f"
           nome={`#${modal.e.numero}${modal.e.clienteNome ? ` · ${modal.e.clienteNome}` : ""}`}
-          consequencia="A encomenda, os itens e a linha do tempo serão apagados. Para guardar o histórico, prefira cancelar."
+          consequencia="A encomenda, os itens, a linha do tempo e os recebimentos dela no Financeiro serão apagados. Para guardar o histórico, prefira cancelar."
           detalhes={[
             { rotulo: "Entrega", valor: dataBr(modal.e.dataEntrega) },
             { rotulo: "Total", valor: formatarMoeda(modal.e.total) },
@@ -482,6 +485,7 @@ export function TelaPedidos({
         />
       )}
       {modal?.tipo === "tempo" && <ModalLinhaDoTempo e={modal.e} onFechar={() => setModal(null)} />}
+      {modal?.tipo === "receber" && <ModalReceber e={modal.e} onFechar={() => setModal(null)} />}
       {modal?.tipo === "ordem" && (
         <ModalOrdemProducao encomenda={encomendas.find((x) => x.id === modal.e.id) ?? modal.e} onFechar={() => setModal(null)} />
       )}
@@ -510,9 +514,10 @@ function CardPedido({ e, hoje, onModal }: { e: Encomenda; hoje: string; onModal:
   const zap = linkWhatsapp(e.clienteWhatsapp, `Olá, ${e.clienteNome?.split(" ")[0] ?? ""}! Sobre a sua encomenda #${e.numero}:`);
   const falta = Math.max(0, e.total - e.valorRecebido);
 
-  function executar(acao: () => Promise<{ ok: boolean; mensagem?: string }>, sucesso: string) {
+  function executar(acao: () => Promise<{ ok: boolean; mensagem?: string; aviso?: string }>, sucesso: string) {
     iniciar(async () => {
       const r = await acao();
+      if (r.ok && r.aviso) notificar.info("Financeiro", r.aviso);
       if (r.ok) notificar.sucesso(sucesso, `Encomenda #${e.numero}`);
       else notificar.erro("Não foi possível concluir", r.mensagem ?? "");
     });
@@ -564,6 +569,7 @@ function CardPedido({ e, hoje, onModal }: { e: Encomenda; hoje: string; onModal:
         <span className="flex items-center gap-1.5 px-1 text-xs font-medium">
           <span className={cn("size-2 rounded-full", FINANCEIRO[fin].ponto)} />
           {FINANCEIRO[fin].rotulo}
+          {fin !== "pendente" && e.formaPagamento && <span className="font-normal text-muted-foreground">· {FORMAS[e.formaPagamento]}</span>}
         </span>
       </div>
 
@@ -597,18 +603,7 @@ function CardPedido({ e, hoje, onModal }: { e: Encomenda; hoje: string; onModal:
           Linha do tempo
         </AcaoLink>
         {!e.canceladaEm && fin !== "pago" && (
-          <AcaoLink
-            icone={CircleDollarSign}
-            onClick={() =>
-              notificar.confirmar({
-                id: `receber-${e.id}`,
-                mensagem: `Registrar o recebimento de ${formatarMoeda(falta)} da encomenda #${e.numero}?`,
-                confirmar: "Recebido",
-                cancelar: "Voltar",
-                aoConfirmar: () => executar(() => receberRestante(e.id), "Pagamento registrado"),
-              })
-            }
-          >
+          <AcaoLink icone={CircleDollarSign} onClick={() => onModal({ tipo: "receber", e })}>
             Receber {formatarMoeda(falta)}
           </AcaoLink>
         )}
@@ -623,7 +618,7 @@ function CardPedido({ e, hoje, onModal }: { e: Encomenda; hoje: string; onModal:
             onClick={() =>
               notificar.confirmar({
                 id: `cancelar-${e.id}`,
-                mensagem: `Cancelar a encomenda #${e.numero}? Ela continua no histórico.`,
+                mensagem: `Cancelar a encomenda #${e.numero}? Ela continua no histórico, e o que foi recebido sai do Financeiro.`,
                 confirmar: "Cancelar encomenda",
                 cancelar: "Voltar",
                 aoConfirmar: () => executar(() => cancelarEncomenda(e.id, true), "Encomenda cancelada"),
@@ -723,6 +718,58 @@ function Vazio({ temEncomendas, onNova, onLimpar }: { temEncomendas: boolean; on
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Recebe o que falta da encomenda, com a forma de pagamento (vai para o Financeiro). */
+function ModalReceber({ e, onFechar }: { e: Encomenda; onFechar: () => void }) {
+  const [forma, setForma] = useState<FormaPagamento | "">(e.formaPagamento ?? "");
+  const [salvando, iniciar] = useTransition();
+  const [erro, setErro] = useState<string>();
+  const falta = Math.max(0, e.total - e.valorRecebido);
+
+  function confirmar() {
+    iniciar(async () => {
+      const r = await receberRestante(e.id, forma || undefined);
+      if (!r.ok) return setErro(r.mensagem);
+      if (r.aviso) notificar.info("Financeiro", r.aviso);
+      notificar.sucesso("Pagamento registrado", `Encomenda #${e.numero} · ${formatarMoeda(falta)}`);
+      onFechar();
+    });
+  }
+
+  return (
+    <Dialog open onOpenChange={(a) => !a && onFechar()}>
+      <DialogContent showCloseButton={false} className="gap-0 overflow-hidden p-0 sm:max-w-md">
+        <ModalCabecalho tipo="entrada" icone={CircleDollarSign} titulo={`Receber ${formatarMoeda(falta)}`} descricao={`Encomenda #${e.numero}${e.clienteNome ? ` · ${e.clienteNome}` : ""}`} />
+        <div className="flex flex-col gap-4 p-5 sm:p-6">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="rec-forma" className="text-sm font-medium">
+              Forma de pagamento
+            </label>
+            <SelectNativo id="rec-forma" value={forma} onChange={(ev) => setForma(ev.target.value as FormaPagamento | "")}>
+              <option value="">Não informada</option>
+              {(Object.keys(FORMAS) as FormaPagamento[]).map((f) => (
+                <option key={f} value={f}>
+                  {FORMAS[f]}
+                </option>
+              ))}
+            </SelectNativo>
+          </div>
+          <p className="text-sm text-muted-foreground">Entra no Financeiro como recebimento pago, na conta padrão, em Vendas › Encomendas.</p>
+          {erro && <p className="text-sm text-destructive">{erro}</p>}
+        </div>
+        <div className="flex flex-col-reverse gap-2 border-t bg-muted px-5 py-4 sm:flex-row sm:px-6">
+          <Button variant="outline" size="lg" className="h-11 sm:flex-1" onClick={onFechar}>
+            Voltar
+          </Button>
+          <Button size="lg" className="h-11 sm:flex-1" disabled={salvando} onClick={confirmar}>
+            {salvando ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <Check data-icon="inline-start" />}
+            Recebido
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

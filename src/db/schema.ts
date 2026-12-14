@@ -697,6 +697,8 @@ export const lancamentos = pgTable(
     serieTotal: integer("serie_total"),
     /** Chave de acesso (44 dígitos) do cupom fiscal escaneado; impede lançar o mesmo cupom duas vezes. */
     nfceChave: text("nfce_chave"),
+    /** Recebimento gerado por uma encomenda (some junto com ela). */
+    encomendaId: uuid("encomenda_id").references((): AnyPgColumn => encomendas.id, { onDelete: "cascade" }),
     criadoEm: timestamp("criado_em", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -709,6 +711,7 @@ export const lancamentos = pgTable(
     index("lancamentos_conta_idx").on(t.contaId),
     index("lancamentos_categoria_idx").on(t.categoriaId),
     index("lancamentos_serie_idx").on(t.serieId),
+    index("lancamentos_encomenda_idx").on(t.encomendaId),
     uniqueIndex("lancamentos_nfce_unico")
       .on(t.negocioId, t.nfceChave)
       .where(sql`${t.nfceChave} is not null`),
@@ -1139,6 +1142,8 @@ export const encomendas = pgTable(
     desconto: numeric({ precision: 12, scale: 2, mode: "number" }).notNull().default(0),
     descontoTipo: text("desconto_tipo", { enum: ["valor", "percentual"] }).notNull().default("valor"),
     valorRecebido: numeric("valor_recebido", { precision: 12, scale: 2, mode: "number" }).notNull().default(0),
+    /** Forma do último recebimento (vai para o Financeiro). */
+    formaPagamento: text("forma_pagamento", { enum: FORMAS_PAGAMENTO }),
     total: numeric({ precision: 12, scale: 2, mode: "number" }).notNull().default(0),
     obsCliente: text("obs_cliente"),
     obsInterna: text("obs_interna"),

@@ -2,7 +2,10 @@
 
 import type { DataImportante, EnderecoPartes } from "@/db/schema";
 
+import type { FormaPagamento } from "../../modulo-financeiro/gastos-recebimentos/tipos";
+
 export type { DataImportante, EnderecoPartes };
+export type { FormaPagamento };
 export type TipoEntrega = "retirada" | "entrega";
 export type Producao = "aguardando" | "em_producao" | "pronto";
 export type DescontoTipo = "valor" | "percentual";
@@ -59,6 +62,8 @@ export type Encomenda = {
   entregueEm: string | null;
   canceladaEm: string | null;
   itens: ItemEncomenda[];
+  /** Forma do último recebimento (vai para o Financeiro). */
+  formaPagamento: FormaPagamento | null;
   entregadorId: string | null;
   bairroId: string | null;
   /** Acerto com o entregador que pagou esta entrega. */

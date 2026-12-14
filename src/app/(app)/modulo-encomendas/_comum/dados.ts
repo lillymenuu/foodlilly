@@ -64,6 +64,7 @@ export async function carregarEncomendas(negocioId: string, diasAtras = 400, ape
     entregueEm: e.entregueEm?.toISOString() ?? null,
     canceladaEm: e.canceladaEm?.toISOString() ?? null,
     itens: porEncomenda.get(e.id) ?? [],
+    formaPagamento: e.formaPagamento,
     entregadorId: e.entregadorId,
     bairroId: e.bairroId,
     acertoId: e.acertoId,

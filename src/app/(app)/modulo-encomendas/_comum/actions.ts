@@ -14,12 +14,15 @@ import {
   ENTREGAS,
   entregadores,
   fichas,
+  FORMAS_PAGAMENTO,
   PRODUCAO_ENCOMENDA,
 } from "@/db/schema";
 import { obterNegocioAtualId } from "@/lib/negocio-atual";
 import { formatarMoeda } from "@/lib/numero-br";
 import { errosPorCampo, type ResultadoSalvar } from "@/lib/validacao";
 
+import { FORMAS as ROTULO_FORMA } from "../../modulo-financeiro/gastos-recebimentos/tipos";
+import { avisoFinanceiro, sincronizarSemFalhar } from "./financeiro";
 import { dataBr, LIMITES, PRODUCAO, textoEndereco, totais } from "./tipos";
 
 const FALHA = { ok: false as const, mensagem: "Não foi possível salvar. Tente novamente." };
@@ -149,6 +152,8 @@ const esquemaEncomenda = z
     desconto: valor,
     descontoTipo: z.enum(["valor", "percentual"]),
     valorRecebido: valor,
+    /** Forma do valor recebido agora (vai para o Financeiro); vazio = não informada. */
+    formaPagamento: z.enum([...FORMAS_PAGAMENTO, ""]).optional(),
     obsCliente: textoOpcional(LIMITES.observacao),
     obsInterna: textoOpcional(LIMITES.observacao),
   })
@@ -230,6 +235,8 @@ async function preparar(negocioId: string, d: z.output<typeof esquemaEncomenda>)
       total,
       obsCliente: d.obsCliente || null,
       obsInterna: d.obsInterna || null,
+      // Só troca a forma guardada quando uma foi escolhida.
+      ...(d.formaPagamento ? { formaPagamento: d.formaPagamento } : {}),
     },
   };
 }
@@ -237,7 +244,7 @@ async function preparar(negocioId: string, d: z.output<typeof esquemaEncomenda>)
 export async function salvarEncomenda(
   dados: DadosEncomenda,
   id?: string,
-): Promise<ResultadoSalvar & { numero?: number }> {
+): Promise<ResultadoSalvar & { numero?: number; aviso?: string }> {
   const negocioId = await obterNegocioAtualId();
   const v = esquemaEncomenda.safeParse(dados);
   if (!v.success) return { ok: false, mensagem: "Confira os campos destacados.", erros: errosPorCampo(v.error) };
@@ -267,8 +274,9 @@ export async function salvarEncomenda(
       else if (antes.total !== p.colunas.total) mudancas.push(["edicao", `Total alterado para ${formatarMoeda(p.colunas.total)}`]);
       if (!mudancas.length) mudancas.push(["edicao", "Encomenda editada"]);
       for (const [tipo, texto] of mudancas) await evento(id, tipo, texto);
+      const fin = await sincronizarSemFalhar(negocioId, id, { forma: v.data.formaPagamento || null });
       refresh();
-      return { ok: true, numero: antes.numero };
+      return { ok: true, numero: antes.numero, aviso: avisoFinanceiro(fin) };
     }
 
     // Número sequencial do negócio; se dois pedidos chegarem juntos, tenta de novo.
@@ -290,8 +298,9 @@ export async function salvarEncomenda(
             ? [db.insert(encomendaEventos).values({ encomendaId: nova.id, tipo: "pagamento", descricao: `Recebido: ${formatarMoeda(p.colunas.valorRecebido)} de ${formatarMoeda(p.colunas.total)}` })]
             : []),
         ]);
+        const fin = await sincronizarSemFalhar(negocioId, nova.id, { forma: v.data.formaPagamento || null });
         refresh();
-        return { ok: true, numero };
+        return { ok: true, numero, aviso: avisoFinanceiro(fin) };
       } catch (e) {
         const codigo = (e as { cause?: { code?: string }; code?: string })?.cause?.code ?? (e as { code?: string })?.code;
         if (codigo !== "23505") throw e;
@@ -349,7 +358,7 @@ export async function marcarEntregue(id: string, entregue: boolean): Promise<Res
   }
 }
 
-export async function cancelarEncomenda(id: string, cancelar: boolean): Promise<ResultadoSalvar> {
+export async function cancelarEncomenda(id: string, cancelar: boolean): Promise<ResultadoSalvar & { aviso?: string }> {
   const negocioId = await obterNegocioAtualId();
   try {
     if (!(await daEncomenda(negocioId, id))) return NAO_ENCONTRADA;
@@ -358,8 +367,10 @@ export async function cancelarEncomenda(id: string, cancelar: boolean): Promise<
       .set({ canceladaEm: cancelar ? new Date() : null, atualizadoEm: new Date() })
       .where(eq(encomendas.id, id));
     await evento(id, "cancelamento", cancelar ? "Encomenda cancelada" : "Encomenda reativada");
+    // Cancelada sai do Financeiro; reativada volta com o que já tinha recebido.
+    const fin = await sincronizarSemFalhar(negocioId, id);
     refresh();
-    return { ok: true };
+    return { ok: true, aviso: avisoFinanceiro(fin) };
   } catch (e) {
     console.error("Erro ao cancelar encomenda", e);
     return FALHA;
@@ -367,15 +378,21 @@ export async function cancelarEncomenda(id: string, cancelar: boolean): Promise<
 }
 
 /** Recebe o que falta (o total inteiro fica pago). */
-export async function receberRestante(id: string): Promise<ResultadoSalvar> {
+export async function receberRestante(id: string, forma?: string): Promise<ResultadoSalvar & { aviso?: string }> {
   const negocioId = await obterNegocioAtualId();
+  const f = z.enum(FORMAS_PAGAMENTO).optional().safeParse(forma || undefined);
+  if (!f.success) return { ok: false, mensagem: "Forma de pagamento inválida." };
   try {
     const e = await daEncomenda(negocioId, id);
     if (!e) return NAO_ENCONTRADA;
-    await db.update(encomendas).set({ valorRecebido: e.total, atualizadoEm: new Date() }).where(eq(encomendas.id, id));
-    await evento(id, "pagamento", `Pago: ${formatarMoeda(e.total)}`);
+    await db
+      .update(encomendas)
+      .set({ valorRecebido: e.total, ...(f.data ? { formaPagamento: f.data } : {}), atualizadoEm: new Date() })
+      .where(eq(encomendas.id, id));
+    await evento(id, "pagamento", `Pago: ${formatarMoeda(e.total)}${f.data ? ` (${ROTULO_FORMA[f.data]})` : ""}`);
+    const fin = await sincronizarSemFalhar(negocioId, id, { forma: f.data ?? null });
     refresh();
-    return { ok: true };
+    return { ok: true, aviso: avisoFinanceiro(fin) };
   } catch (err) {
     console.error("Erro ao receber encomenda", err);
     return FALHA;

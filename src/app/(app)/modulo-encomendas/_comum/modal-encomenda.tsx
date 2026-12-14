@@ -7,6 +7,7 @@ import { cn } from "cn";
 import { CampoModal, ModalFormulario } from "@/components/cadastro";
 import { SelectNativo } from "@/components/cadastro/select-nativo";
 import { CampoData } from "@/components/campo-data";
+import { notificar } from "@/components/notificacoes";
 import { Input } from "@/components/ui/input";
 import { formatarMoeda, mascaraMilhar, mascaraMoeda, paraNumero, paraTexto } from "@/lib/numero-br";
 
@@ -19,6 +20,7 @@ import {
   type ContextoEntrega,
 } from "./entregas";
 import { geocodificar } from "./geo";
+import { FORMAS } from "../../modulo-financeiro/gastos-recebimentos/tipos";
 import { classeTextarea, ModalCliente } from "./modal-cliente";
 import {
   LIMITES,
@@ -28,6 +30,7 @@ import {
   type DescontoTipo,
   type Encomenda,
   type EnderecoPartes,
+  type FormaPagamento,
   type Producao,
   type ProdutoCatalogo,
   type TipoEntrega,
@@ -92,6 +95,7 @@ export function ModalEncomenda({
   const [desconto, setDesconto] = useState(e?.desconto ? (e.descontoTipo === "percentual" ? paraTexto(e.desconto) : moeda(e.desconto)) : "");
   const [descontoTipo, setDescontoTipo] = useState<DescontoTipo>(e?.descontoTipo ?? "valor");
   const [recebido, setRecebido] = useState(moeda(e?.valorRecebido ?? 0));
+  const [forma, setForma] = useState<FormaPagamento | "">(e?.formaPagamento ?? "");
   const [obsCliente, setObsCliente] = useState(e?.obsCliente ?? "");
   const [obsInterna, setObsInterna] = useState(e?.obsInterna ?? "");
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -212,11 +216,13 @@ export function ModalEncomenda({
       desconto: num(desconto),
       descontoTipo,
       valorRecebido: recebidoNum,
+      formaPagamento: recebidoNum > 0 ? forma : "",
       obsCliente: obsCliente.trim(),
       obsInterna: obsInterna.trim(),
     };
     iniciar(async () => {
       const r = await salvarEncomenda(dados, e?.id);
+      if (r.ok && r.aviso) notificar.info("Financeiro", r.aviso);
       if (r.ok) onSalva(e ? "Encomenda atualizada" : `Encomenda #${r.numero} criada`, formatarMoeda(conta.total));
       else {
         setErros(r.erros ?? {});
@@ -461,6 +467,22 @@ export function ModalEncomenda({
             </button>
           </div>
         </CampoModal>
+        {recebidoNum > 0 && (
+          <CampoModal
+            id="enc-forma"
+            rotulo="Forma de pagamento"
+            descricao="O valor recebido entra no Financeiro como recebimento pago (conta padrão, Vendas › Encomendas)."
+          >
+            <SelectNativo id="enc-forma" value={forma} onChange={(ev) => setForma(ev.target.value as FormaPagamento | "")}>
+              <option value="">Não informada</option>
+              {(Object.keys(FORMAS) as FormaPagamento[]).map((f) => (
+                <option key={f} value={f}>
+                  {FORMAS[f]}
+                </option>
+              ))}
+            </SelectNativo>
+          </CampoModal>
+        )}
 
         <CampoModal id="enc-obs-cli" rotulo="Observações do cliente">
           <textarea id="enc-obs-cli" rows={2} value={obsCliente} maxLength={LIMITES.observacao} placeholder="Ex.: sem lactose, recado no cartão, retirar às 16h..." onChange={(ev) => setObsCliente(ev.target.value)} className={classeTextarea} />
