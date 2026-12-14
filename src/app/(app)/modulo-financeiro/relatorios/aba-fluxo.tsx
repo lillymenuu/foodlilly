@@ -65,7 +65,7 @@ export function AbaFluxo({ ctx }: { ctx: Contexto }) {
               .filter((g) => g.total > 0)
               .map((g) => ({ cor: g.cor, rotulo: GRUPOS[g.grupo].rotulo })),
             ...(t.resultado > 0 ? [{ cor: COR_SOBRA, rotulo: "Sobra" }] : []),
-            ...(falta > 0 ? [{ cor: COR_SALDO, rotulo: "Saldo usado" }] : []),
+            ...(falta > 0 ? [{ cor: COR_SALDO, rotulo: "Saldo das contas" }] : []),
           ]}
         />
       }
@@ -77,14 +77,14 @@ export function AbaFluxo({ ctx }: { ctx: Contexto }) {
         <>
         <p className="text-xs text-muted-foreground sm:hidden">Arraste para o lado para ver o diagrama inteiro.</p>
         <div className="-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
-        <ChartContainer config={{}} className="aspect-auto w-full min-w-[40rem]" style={{ height: Math.max(nodes.length * 44, 320) }}>
+        <ChartContainer config={{}} className="aspect-auto w-full min-w-[40rem]" style={{ height: Math.max(nodes.length * 44, 320) + 40 }}>
           <Sankey
             data={{ nodes, links }}
             nodePadding={24}
             nodeWidth={12}
             linkCurvature={0.5}
             iterations={64}
-            margin={{ top: 8, bottom: 8, left: 0, right: 180 }}
+            margin={{ top: 28, bottom: 28, left: 0, right: 180 }}
             link={({ sourceX, targetX, sourceY, targetY, sourceControlX, targetControlX, linkWidth, payload }) => {
               const alvo = (payload as unknown as { target: No }).target;
               const origem = (payload as unknown as { source: No }).source;

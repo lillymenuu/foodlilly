@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { ChevronDown, CircleAlert, Info, ListChecks, OctagonAlert, TriangleAlert } from "lucide-react";
 import { cn } from "cn";
 
@@ -185,6 +185,7 @@ function EntradasSaidas({ ctx }: { ctx: Contexto }) {
             }}
             {...ANIMACAO}
           />
+          <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.5} />
         </BarChart>
       </ChartContainer>
     </Bloco>

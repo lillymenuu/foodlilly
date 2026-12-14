@@ -177,7 +177,7 @@ export function TelaRelatorios(p: {
         }
       />
 
-      <div role="tablist" aria-label="Análises" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:grid lg:grid-cols-5">
+      <div role="tablist" aria-label="Análises" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 lg:grid lg:grid-cols-5">
         {ABAS.map((a) => (
           <button
             key={a.chave}
