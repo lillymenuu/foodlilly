@@ -6,6 +6,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { RodapeApp } from "@/components/rodape-app";
 import { exigirSuperAdmin } from "@/lib/superadmin";
 
 import { TituloAdmin } from "@/app/(admin)/admin/_componentes/cabecalho-admin";
@@ -49,6 +50,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
         <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-6 p-4 md:p-6">
           {children}
         </div>
+        <RodapeApp />
       </SidebarInset>
     </SidebarProvider>
   );
