@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Check, CreditCard, LoaderCircle, Repeat, Truck, X } from "lucide-react";
+import { Check, CreditCard, LoaderCircle, Plus, Repeat, Truck, X } from "lucide-react";
 import { cn } from "cn";
 
 import { CampoData } from "@/components/campo-data";
@@ -130,6 +130,10 @@ export function ModalLancamento({
   const [subNova, setSubNova] = useState("");
   const [pago, setPago] = useState(l?.pago ?? inicial?.pago ?? false);
   const [repeticao, setRepeticao] = useState<"" | "parcela" | "recorrente">("");
+  // Pago com 2 formas (só ao criar): a 2ª forma e o valor dela; a 1ª fica com o resto.
+  const [dividir, setDividir] = useState(false);
+  const [forma2, setForma2] = useState<FormaPagamento | "">("");
+  const [valor2, setValor2] = useState("");
   const [vezes, setVezes] = useState(2);
   const [intervalo, setIntervalo] = useState<Intervalo>("mensal");
   const [personalizar, setPersonalizar] = useState(false);
@@ -245,6 +249,13 @@ export function ModalLancamento({
     if (!principal) e.principalChave = "Escolha a categoria.";
     else if (!sub || (sub === NOVA && !subNova.trim()))
       e.subcategoria = "Escolha a subcategoria.";
+    const valor2Num = paraNumero(valor2);
+    if (dividir) {
+      if (!forma) e.forma = "Escolha a 1ª forma.";
+      if (!forma2) e.forma2 = "Escolha a 2ª forma.";
+      if (!(valor2Num != null && valor2Num > 0)) e.segundaValor = "Informe o valor da 2ª forma.";
+      else if (valorNum != null && valor2Num >= valorNum) e.segundaValor = "Precisa ser menor que o total.";
+    }
     if (repeticao && (nVezes < 2 || nVezes > maximo))
       e.vezes = `De 2 a ${maximo}.`;
     if (personalizado) {
@@ -274,6 +285,8 @@ export function ModalLancamento({
       subcategoriaNome: subEscolhida.nome,
       pago,
       cupom: l ? undefined : cupom,
+      segunda:
+        !l && dividir && forma2 ? { forma: forma2, valor: valor2Num! } : undefined,
       repeticao:
         !l && repeticao
           ? {
@@ -296,14 +309,16 @@ export function ModalLancamento({
         : await criarLancamento(dados);
       if (r.ok) {
         const quantidade = (r as { quantidade?: number }).quantidade ?? 0;
-        const n = quantidade > 1 ? quantidade : 0;
+        const n = quantidade > 1 && !dividir ? quantidade : 0;
         onConcluido(
           l
             ? "Lançamento atualizado"
             : entrada
               ? "Recebimento adicionado"
               : "Gasto adicionado",
-          n
+          dividir && !l && forma && forma2
+            ? `${formatarMoeda(valorNum! - valor2Num!)} em ${FORMAS[forma]} + ${formatarMoeda(valor2Num!)} em ${FORMAS[forma2]}.`
+            : n
             ? `${n} lançamentos criados (${repeticao === "parcela" ? "parcelas" : "repetições"} ${INTERVALOS.find((i) => i.valor === intervalo)!.rotulo.toLowerCase()}s).`
             : formatarMoeda(valorNum!),
           grupo,
@@ -433,7 +448,7 @@ export function ModalLancamento({
               </Campo>
               <Campo
                 id="l-valor"
-                rotulo={repeticao === "parcela" ? "Valor total" : "Valor"}
+                rotulo={repeticao === "parcela" || dividir ? "Valor total" : "Valor"}
                 obrigatorio
                 erro={erros.valor}
               >
@@ -478,15 +493,18 @@ export function ModalLancamento({
               </Campo>
               <Campo
                 id="l-forma"
-                rotulo="Forma de pagamento"
-                dica="Como foi ou será pago"
+                rotulo={dividir ? "1ª forma de pagamento" : "Forma de pagamento"}
+                dica={dividir ? "Fica com o resto do total" : "Como foi ou será pago"}
+                erro={erros.forma}
               >
                 <SelectNativo
                   id="l-forma"
                   value={forma}
-                  onChange={(e) =>
-                    setForma(e.target.value as FormaPagamento | "")
-                  }
+                  aria-invalid={Boolean(erros.forma)}
+                  onChange={(e) => (
+                    setForma(e.target.value as FormaPagamento | ""),
+                    limpar("forma")
+                  )}
                 >
                   <option value="">Selecione...</option>
                   {(Object.keys(FORMAS) as FormaPagamento[]).map((f) => (
@@ -497,6 +515,86 @@ export function ModalLancamento({
                 </SelectNativo>
               </Campo>
             </div>
+
+            {/* Segunda forma de pagamento (só ao criar, sem repetição) */}
+            {!l &&
+              (dividir ? (
+                <div className="flex flex-col gap-3 rounded-xl bg-muted/40 p-4 ring-1 ring-foreground/10">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold">2ª forma de pagamento</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDividir(false);
+                        setForma2("");
+                        setValor2("");
+                        limpar("forma2");
+                        limpar("segundaValor");
+                      }}
+                      className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-destructive"
+                    >
+                      Remover
+                    </button>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Campo id="l-forma2" rotulo="Forma" obrigatorio erro={erros.forma2}>
+                      <SelectNativo
+                        id="l-forma2"
+                        value={forma2}
+                        aria-invalid={Boolean(erros.forma2)}
+                        onChange={(e) => (
+                          setForma2(e.target.value as FormaPagamento | ""),
+                          limpar("forma2")
+                        )}
+                      >
+                        <option value="">Selecione...</option>
+                        {(Object.keys(FORMAS) as FormaPagamento[])
+                          .filter((f) => f !== forma)
+                          .map((f) => (
+                            <option key={f} value={f}>
+                              {FORMAS[f]}
+                            </option>
+                          ))}
+                      </SelectNativo>
+                    </Campo>
+                    <Campo id="l-valor2" rotulo="Valor pago nessa forma" obrigatorio erro={erros.segundaValor}>
+                      <InputUnidade
+                        id="l-valor2"
+                        prefixo="R$"
+                        inputMode="numeric"
+                        placeholder="0,00"
+                        value={valor2}
+                        onChange={(e) => (
+                          setValor2(mascaraMoeda(e.target.value)),
+                          limpar("segundaValor")
+                        )}
+                      />
+                    </Campo>
+                  </div>
+                  {(() => {
+                    const v2 = paraNumero(valor2) ?? 0;
+                    const v1 = (valorNum ?? 0) - v2;
+                    if (!(valorNum && v2 > 0 && v1 > 0)) return null;
+                    return (
+                      <p className="text-xs text-muted-foreground">
+                        {formatarMoeda(v1)} em {forma ? FORMAS[forma] : "1ª forma"} + {formatarMoeda(v2)} em{" "}
+                        {forma2 ? FORMAS[forma2] : "2ª forma"}. Viram 2 lançamentos, um para cada forma.
+                      </p>
+                    );
+                  })()}
+                </div>
+              ) : (
+                !repeticao && (
+                  <button
+                    type="button"
+                    onClick={() => setDividir(true)}
+                    className="-mt-2 flex w-fit items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-primary hover:bg-primary-soft"
+                  >
+                    <Plus className="size-4" />
+                    Pagar com 2 formas
+                  </button>
+                )
+              ))}
 
             <Campo
               id="l-descricao"
@@ -633,6 +731,8 @@ export function ModalLancamento({
                     type="button"
                     role="switch"
                     aria-checked={repeticao === t}
+                    disabled={dividir}
+                    title={dividir ? "Com 2 formas de pagamento, não dá para repetir ou parcelar." : undefined}
                     onClick={() => {
                       const novo = repeticao === t ? "" : t;
                       setRepeticao(novo);
@@ -648,7 +748,7 @@ export function ModalLancamento({
                         );
                     }}
                     className={cn(
-                      "flex items-center gap-2.5 rounded-xl p-3 text-left ring-1 transition-colors",
+                      "flex items-center gap-2.5 rounded-xl p-3 text-left ring-1 transition-colors disabled:cursor-not-allowed disabled:opacity-45",
                       repeticao === t
                         ? "bg-primary-soft ring-primary/40"
                         : "ring-foreground/10 hover:bg-muted/50",

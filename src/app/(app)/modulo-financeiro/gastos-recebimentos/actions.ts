@@ -56,6 +56,12 @@ const esquema = z
       .trim()
       .max(LIMITES_CATEGORIA.nome, "Nome muito longo."),
     pago: z.boolean(),
+    segunda: z
+      .object({
+        forma: z.enum(FORMAS_PAGAMENTO, { error: "Escolha a 2ª forma." }),
+        valor: z.number({ error: "Informe o valor da 2ª forma." }).positive("Informe o valor da 2ª forma."),
+      })
+      .optional(),
     cupom: z
       .object({ chave: z.string().regex(/^\d{44}$/), cnpj: z.string() })
       .refine((c) => infoChave(c.chave)?.cnpj === c.cnpj, "Cupom inválido.")
@@ -92,6 +98,14 @@ const esquema = z
       .optional(),
   })
   .superRefine((d, ctx) => {
+    if (d.segunda) {
+      if (!d.formaPagamento)
+        ctx.addIssue({ code: "custom", path: ["formaPagamento"], message: "Escolha a 1ª forma." });
+      if (d.segunda.valor >= d.valor)
+        ctx.addIssue({ code: "custom", path: ["segundaValor"], message: "Precisa ser menor que o total." });
+      if (d.repeticao)
+        ctx.addIssue({ code: "custom", path: ["segundaValor"], message: "Com 2 formas, não dá para repetir ou parcelar." });
+    }
     const p = principalPorChave(d.principalChave);
     if (!p || p.grupo !== d.grupo)
       ctx.addIssue({
@@ -295,7 +309,15 @@ export async function criarLancamento(
     }
     const rep = v.data.repeticao;
     let linhas;
-    if (!rep) {
+    const seg = v.data.segunda;
+    if (seg) {
+      // Duas formas de pagamento: um lançamento por forma (a 1ª fica com o resto do total).
+      const resto = Math.round((v.data.valor - seg.valor) * 100) / 100;
+      linhas = [
+        { ...r.colunas, negocioId, data: v.data.data, pago: v.data.pago, valor: resto },
+        { ...r.colunas, negocioId, data: v.data.data, pago: v.data.pago, valor: seg.valor, formaPagamento: seg.forma },
+      ];
+    } else if (!rep) {
       linhas = [
         { ...r.colunas, negocioId, data: v.data.data, pago: v.data.pago },
       ];
@@ -344,7 +366,7 @@ export async function editarLancamento(
 ): Promise<ResultadoSalvar> {
   const negocioId = await obterNegocioAtualId();
   if (!id.safeParse(lancamentoId).success) return NAO_ENCONTRADO;
-  const v = esquema.safeParse({ ...dados, repeticao: undefined });
+  const v = esquema.safeParse({ ...dados, repeticao: undefined, segunda: undefined });
   if (!v.success)
     return {
       ok: false,
