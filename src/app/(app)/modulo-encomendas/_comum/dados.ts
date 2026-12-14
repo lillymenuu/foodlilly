@@ -11,7 +11,7 @@ import { configCompleta, type ContextoEntrega } from "./entregas";
 import { hojeBr, somarDias, type Cliente, type Encomenda, type ProdutoCatalogo } from "./tipos";
 
 /** Encomendas que interessam às telas: entrega a partir de ~13 meses atrás (e todas as futuras). */
-export async function carregarEncomendas(negocioId: string, diasAtras = 400): Promise<Encomenda[]> {
+export async function carregarEncomendas(negocioId: string, diasAtras = 400, apenasId?: string): Promise<Encomenda[]> {
   const desde = somarDias(hojeBr(), -diasAtras);
   const linhas = await db
     .select({
@@ -21,7 +21,12 @@ export async function carregarEncomendas(negocioId: string, diasAtras = 400): Pr
     })
     .from(encomendas)
     .leftJoin(clientes, eq(clientes.id, encomendas.clienteId))
-    .where(and(eq(encomendas.negocioId, negocioId), gte(encomendas.dataEntrega, desde)))
+    .where(
+      and(
+        eq(encomendas.negocioId, negocioId),
+        apenasId ? eq(encomendas.id, apenasId) : gte(encomendas.dataEntrega, desde),
+      ),
+    )
     .orderBy(asc(encomendas.dataEntrega), asc(encomendas.horaEntrega), asc(encomendas.numero));
   const ids = linhas.map((l) => l.e.id);
   const itens = ids.length
@@ -66,6 +71,12 @@ export async function carregarEncomendas(negocioId: string, diasAtras = 400): Pr
     comprovanteFoto: e.comprovanteFoto ? urlPublica(e.comprovanteFoto) : null,
     comprovanteObs: e.comprovanteObs,
   }));
+}
+
+/** Uma encomenda do negócio (qualquer data), ou null. */
+export async function carregarEncomenda(negocioId: string, id: string) {
+  const [e] = await carregarEncomendas(negocioId, 0, id);
+  return e ?? null;
 }
 
 export async function listarClientes(negocioId: string): Promise<Cliente[]> {

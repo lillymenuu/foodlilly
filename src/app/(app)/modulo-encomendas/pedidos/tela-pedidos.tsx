@@ -53,6 +53,7 @@ import {
   type Evento,
 } from "../_comum/actions";
 import { ModalEncomenda } from "../_comum/modal-encomenda";
+import { ModalOrdemProducao } from "../_comum/ordem-producao";
 import type { ContextoEntrega } from "../_comum/entregas";
 import {
   dataBr,
@@ -98,6 +99,7 @@ type Modal =
   | { tipo: "editar"; e: Encomenda }
   | { tipo: "excluir"; e: Encomenda }
   | { tipo: "tempo"; e: Encomenda }
+  | { tipo: "ordem"; e: Encomenda }
   | null;
 
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
@@ -480,6 +482,9 @@ export function TelaPedidos({
         />
       )}
       {modal?.tipo === "tempo" && <ModalLinhaDoTempo e={modal.e} onFechar={() => setModal(null)} />}
+      {modal?.tipo === "ordem" && (
+        <ModalOrdemProducao encomenda={encomendas.find((x) => x.id === modal.e.id) ?? modal.e} onFechar={() => setModal(null)} />
+      )}
     </>
   );
 }
@@ -585,6 +590,9 @@ function CardPedido({ e, hoje, onModal }: { e: Encomenda; hoje: string; onModal:
       )}
 
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm">
+        <AcaoLink icone={ClipboardList} onClick={() => onModal({ tipo: "ordem", e })}>
+          Ordem de produção
+        </AcaoLink>
         <AcaoLink icone={History} onClick={() => onModal({ tipo: "tempo", e })}>
           Linha do tempo
         </AcaoLink>
