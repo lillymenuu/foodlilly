@@ -281,7 +281,7 @@ export const navegacao: Modulo[] = [
         titulo: "Entregas",
         href: "/modulo-encomendas/entregas",
         icone: Truck,
-        descricao: "Roteiro das entregas do dia.",
+        descricao: "Rota do dia, comprovantes, entregadores e acerto.",
       },
     ],
   },

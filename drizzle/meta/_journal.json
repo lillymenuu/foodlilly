@@ -190,6 +190,13 @@
       "when": 1797259714394,
       "tag": "0026_dizzy_dagger",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797283439482,
+      "tag": "0027_uneven_stranger",
+      "breakpoints": true
     }
   ]
 }

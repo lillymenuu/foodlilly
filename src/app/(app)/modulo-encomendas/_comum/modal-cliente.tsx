@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { mascaraTelefone } from "@/lib/cadastro";
 
 import { salvarCliente, type DadosCliente } from "./actions";
+import { geocodificar } from "./geo";
 import {
   ENDERECO_VAZIO,
   hojeBr,
@@ -45,7 +46,7 @@ export function ModalCliente({
   /** Nome já digitado (ex.: na busca da encomenda). */
   nomeInicial?: string;
   onFechar: () => void;
-  onSalvo: (id: string, nome: string) => void;
+  onSalvo: (id: string, nome: string, endereco: EnderecoPartes | null) => void;
 }) {
   const [nome, setNome] = useState(cliente?.nome ?? nomeInicial ?? "");
   const [whatsapp, setWhatsapp] = useState(mascaraTelefone(cliente?.whatsapp ?? "", "BR"));
@@ -63,7 +64,7 @@ export function ModalCliente({
     const dados: DadosCliente = { nome, whatsapp, endereco, datas };
     iniciar(async () => {
       const r = await salvarCliente(dados, cliente?.id);
-      if (r.ok && r.id) onSalvo(r.id, r.nome ?? nome);
+      if (r.ok && r.id) onSalvo(r.id, r.nome ?? nome, endereco);
       else if (!r.ok) {
         setErros(r.erros ?? {});
         setErroGeral(r.mensagem);
@@ -236,15 +237,20 @@ async function buscarCep(cep: string): Promise<Omit<EnderecoPartes, "cep" | "num
   return { rua: j.street ?? "", bairro: j.neighborhood ?? "", cidade: j.city ?? "", uf: j.state ?? "" };
 }
 
-function ModalEndereco({
+/** Endereço pelo CEP (também usado para o endereço de saída das entregas). */
+export function ModalEndereco({
   inicial,
+  titulo = "endereço",
   onFechar,
   onSalvar,
 }: {
   inicial: EnderecoPartes | null;
+  /** Nome do item no cabeçalho (ex.: "endereço de saída"). */
+  titulo?: string;
   onFechar: () => void;
   onSalvar: (p: EnderecoPartes) => void;
 }) {
+  const [salvando, setSalvando] = useState(false);
   const [p, setP] = useState<EnderecoPartes>({ ...(inicial ?? ENDERECO_VAZIO), cep: mascaraCep(inicial?.cep ?? "") });
   const [busca, setBusca] = useState<BuscaCep>("parado");
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -272,7 +278,7 @@ function ModalEndereco({
     }
   }
 
-  function salvar() {
+  async function salvar() {
     const e: Record<string, string> = {};
     const cep = p.cep.replace(/\D/g, "");
     if (cep && cep.length !== 8) e.cep = "O CEP tem 8 números.";
@@ -280,17 +286,29 @@ function ModalEndereco({
     if (!p.numero.trim()) e.numero = "Informe o número (ou S/N).";
     if (p.uf && !/^[A-Za-z]{2}$/.test(p.uf.trim())) e.uf = "UF com 2 letras.";
     if (Object.keys(e).length) return setErros(e);
-    onSalvar({ ...p, cep, uf: p.uf.trim().toUpperCase() });
+    const final: EnderecoPartes = { ...p, cep, uf: p.uf.trim().toUpperCase() };
+    // Coordenadas para a taxa por distância: só busca de novo se o endereço mudou.
+    const igual =
+      inicial &&
+      typeof inicial.lat === "number" &&
+      (["cep", "rua", "numero", "cidade", "uf"] as const).every(
+        (k) => (inicial[k] ?? "").trim().toLowerCase() === (final[k] ?? "").trim().toLowerCase(),
+      );
+    if (igual) return onSalvar({ ...final, lat: inicial.lat, lon: inicial.lon });
+    setSalvando(true);
+    const c = await geocodificar(final);
+    setSalvando(false);
+    onSalvar({ ...final, lat: c?.lat ?? null, lon: c?.lon ?? null });
   }
 
   const travado = busca === "buscando";
   return (
     <ModalFormulario
       editando={!!inicial}
-      item="endereço"
+      item={titulo}
       descricaoNovo="Digite o CEP: rua, bairro e cidade vêm sozinhos."
       subtitulo="Digite o CEP: rua, bairro e cidade vêm sozinhos."
-      salvando={false}
+      salvando={salvando}
       onFechar={onFechar}
       onEnviar={salvar}
     >

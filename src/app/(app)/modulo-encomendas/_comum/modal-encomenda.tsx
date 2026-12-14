@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, Trash2, UserPlus } from "lucide-react";
+import { LoaderCircle, MapPin, Plus, Sparkles, Trash2, UserPlus } from "lucide-react";
 import { cn } from "cn";
 
 import { CampoModal, ModalFormulario } from "@/components/cadastro";
@@ -11,6 +11,14 @@ import { Input } from "@/components/ui/input";
 import { formatarMoeda, mascaraMilhar, mascaraMoeda, paraNumero, paraTexto } from "@/lib/numero-br";
 
 import { salvarEncomenda, type DadosEncomenda } from "./actions";
+import {
+  bairroPorNome,
+  coordenadas,
+  distanciaKm,
+  taxaPorDistancia,
+  type ContextoEntrega,
+} from "./entregas";
+import { geocodificar } from "./geo";
 import { classeTextarea, ModalCliente } from "./modal-cliente";
 import {
   LIMITES,
@@ -19,6 +27,7 @@ import {
   type Cliente,
   type DescontoTipo,
   type Encomenda,
+  type EnderecoPartes,
   type Producao,
   type ProdutoCatalogo,
   type TipoEntrega,
@@ -43,6 +52,7 @@ export function ModalEncomenda({
   encomenda: e,
   clientes,
   catalogo,
+  entrega,
   hoje,
   dataInicial,
   onFechar,
@@ -51,6 +61,7 @@ export function ModalEncomenda({
   encomenda?: Encomenda;
   clientes: Cliente[];
   catalogo: ProdutoCatalogo[];
+  entrega: ContextoEntrega;
   hoje: string;
   /** Data de entrega sugerida (nova encomenda). */
   dataInicial?: string;
@@ -58,13 +69,19 @@ export function ModalEncomenda({
   onSalva: (titulo: string, descricao: string) => void;
 }) {
   const [clienteId, setClienteId] = useState(e?.clienteId ?? "");
-  const [criados, setCriados] = useState<{ id: string; nome: string }[]>([]);
+  const [criados, setCriados] = useState<{ id: string; nome: string; partes: EnderecoPartes | null }[]>([]);
   const [novoCliente, setNovoCliente] = useState(false);
   const [dataPedido, setDataPedido] = useState(e?.dataPedido ?? hoje);
   const [dataEntrega, setDataEntrega] = useState(e?.dataEntrega ?? dataInicial ?? "");
   const [hora, setHora] = useState(e?.horaEntrega ?? "");
   const [tipo, setTipo] = useState<TipoEntrega | "">(e?.tipoEntrega ?? "");
   const [endereco, setEndereco] = useState(e?.endereco ?? "");
+  const [entregadorId, setEntregadorId] = useState(e?.entregadorId ?? "");
+  const [bairroId, setBairroId] = useState(e?.bairroId ?? "");
+  /** Coordenadas buscadas na hora (cliente sem coordenadas gravadas). */
+  const [buscadas, setBuscadas] = useState<{ clienteId: string; lat: number; lon: number } | null>(null);
+  const [buscando, setBuscando] = useState(false);
+  const [semLocal, setSemLocal] = useState(false);
   const [producao, setProducao] = useState<Producao>(e?.producao ?? "aguardando");
   const [itens, setItens] = useState<ItemTexto[]>(
     e?.itens.length
@@ -94,10 +111,65 @@ export function ModalEncomenda({
   });
   const recebidoNum = num(recebido);
 
-  function escolherCliente(id: string) {
+  // ---- Entrega: entregador, bairro e taxa sugerida
+  const { config } = entrega;
+  const partesDo = (id: string) => clientes.find((x) => x.id === id)?.enderecoPartes ?? criados.find((x) => x.id === id)?.partes ?? null;
+  const origem = coordenadas(config.origem);
+  const destino = coordenadas(partesDo(clienteId)) ?? (buscadas?.clienteId === clienteId ? buscadas : null);
+  const km = origem && destino ? distanciaKm(origem, destino) : null;
+  const opcoesEntregadores = entrega.entregadores.filter((x) => x.ativo || x.id === entregadorId);
+
+  /** Taxa calculada pela forma de cobrança do negócio (null = sem sugestão). */
+  function sugestao(bId: string, distancia: number | null): { valor: number; texto: string } | null {
+    if (config.modo === "fixa") return { valor: config.taxaFixa, texto: "taxa fixa" };
+    if (config.modo === "bairro") {
+      const b = entrega.bairros.find((x) => x.id === bId);
+      return b ? { valor: b.taxa, texto: `bairro ${b.nome}` } : null;
+    }
+    if (config.modo === "distancia" && distancia != null) {
+      const t = taxaPorDistancia(config, distancia);
+      return t == null ? null : { valor: t, texto: `≈ ${paraTexto(distancia, 1)} km em linha reta` };
+    }
+    return null;
+  }
+  const sug = tipo === "entrega" ? sugestao(bairroId, km) : null;
+  const foraDasFaixas = tipo === "entrega" && config.modo === "distancia" && km != null && !sug;
+
+  /** Preenche a taxa com a sugestão se o campo estiver vazio (não troca o que foi digitado). */
+  function preencherTaxa(s: { valor: number } | null) {
+    if (s && !num(taxa)) setTaxa(moeda(s.valor));
+  }
+
+  function escolherTipo(t: TipoEntrega | "") {
+    setTipo(t);
+    if (t === "entrega") {
+      const b = bairroId || bairroPorNome(entrega.bairros, partesDo(clienteId)?.bairro)?.id || "";
+      if (b !== bairroId) setBairroId(b);
+      preencherTaxa(sugestao(b, km));
+    }
+  }
+
+  function escolherCliente(id: string, partes?: EnderecoPartes | null) {
     setClienteId(id);
+    setSemLocal(false);
     const c = clientes.find((x) => x.id === id);
     if (c?.endereco && !endereco) setEndereco(c.endereco);
+    const p = partes ?? partesDo(id);
+    const b = bairroPorNome(entrega.bairros, p?.bairro)?.id;
+    if (b && !bairroId) setBairroId(b);
+    const dest = coordenadas(p);
+    if (tipo === "entrega") preencherTaxa(sugestao(b ?? bairroId, origem && dest ? distanciaKm(origem, dest) : null));
+  }
+
+  async function calcularDistancia() {
+    const p = partesDo(clienteId);
+    if (!p) return;
+    setBuscando(true);
+    const c = await geocodificar(p);
+    setBuscando(false);
+    if (!c) return setSemLocal(true);
+    setBuscadas({ clienteId, ...c });
+    if (origem) preencherTaxa(sugestao(bairroId, distanciaKm(origem, c)));
   }
 
   function mudarItem(i: number, novo: Partial<ItemTexto>) {
@@ -132,6 +204,8 @@ export function ModalEncomenda({
       horaEntrega: hora,
       tipoEntrega: tipo,
       endereco: endereco.trim(),
+      entregadorId: tipo === "entrega" ? entregadorId : "",
+      bairroId: tipo === "entrega" ? bairroId : "",
       producao,
       itens: validos.map((i) => ({ fichaId: i.fichaId, nome: i.nome.trim(), quantidade: num(i.quantidade), precoUnitario: num(i.preco) })),
       taxaEntrega: num(taxa),
@@ -200,7 +274,7 @@ export function ModalEncomenda({
             <Input id="enc-hora" inputMode="numeric" value={hora} placeholder="--:--" aria-invalid={!!erros.horaEntrega} onChange={(ev) => setHora(mascaraHora(ev.target.value))} className="h-10" />
           </CampoModal>
           <CampoModal id="enc-tipo" rotulo="Tipo de entrega">
-            <SelectNativo id="enc-tipo" value={tipo} onChange={(ev) => setTipo(ev.target.value as TipoEntrega | "")}>
+            <SelectNativo id="enc-tipo" value={tipo} onChange={(ev) => escolherTipo(ev.target.value as TipoEntrega | "")}>
               <option value="">Não definido</option>
               <option value="retirada">Retirada</option>
               <option value="entrega">Entrega</option>
@@ -211,6 +285,41 @@ export function ModalEncomenda({
           <CampoModal id="enc-end" rotulo="Endereço de entrega">
             <Input id="enc-end" value={endereco} maxLength={300} placeholder="Rua, número, bairro" onChange={(ev) => setEndereco(ev.target.value)} className="h-10" />
           </CampoModal>
+        )}
+        {tipo === "entrega" && (
+          <div className="grid grid-cols-2 gap-4">
+            <CampoModal id="enc-entregador" rotulo="Entregador" erro={erros.entregadorId}>
+              <SelectNativo id="enc-entregador" value={entregadorId} onChange={(ev) => setEntregadorId(ev.target.value)}>
+                <option value="">{opcoesEntregadores.length ? "Definir depois" : "Nenhum cadastrado"}</option>
+                {opcoesEntregadores.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.nome}
+                  </option>
+                ))}
+              </SelectNativo>
+            </CampoModal>
+            <CampoModal id="enc-bairro" rotulo="Bairro" erro={erros.bairroId}>
+              <SelectNativo
+                id="enc-bairro"
+                value={bairroId}
+                onChange={(ev) => {
+                  setBairroId(ev.target.value);
+                  if (config.modo === "bairro") {
+                    const b = entrega.bairros.find((x) => x.id === ev.target.value);
+                    if (b) setTaxa(moeda(b.taxa));
+                  }
+                }}
+              >
+                <option value="">{entrega.bairros.length ? "Não definido" : "Nenhum cadastrado"}</option>
+                {entrega.bairros.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.nome}
+                    {config.modo === "bairro" ? ` · ${formatarMoeda(b.taxa)}` : ""}
+                  </option>
+                ))}
+              </SelectNativo>
+            </CampoModal>
+          </div>
         )}
 
         <CampoModal id="enc-producao" rotulo="Produção">
@@ -294,6 +403,23 @@ export function ModalEncomenda({
         <div className="grid grid-cols-2 gap-4">
           <CampoModal id="enc-taxa" rotulo="Taxa de entrega (R$)">
             <Input id="enc-taxa" inputMode="numeric" value={taxa} placeholder="0,00" onChange={(ev) => setTaxa(mascaraMoeda(ev.target.value))} className="h-10" />
+            {sug && num(taxa) !== sug.valor && (
+              <button type="button" onClick={() => setTaxa(moeda(sug.valor))} className="flex items-center gap-1 self-start text-xs font-medium text-primary hover:underline">
+                <Sparkles className="size-3.5" />
+                Usar {formatarMoeda(sug.valor)} ({sug.texto})
+              </button>
+            )}
+            {sug && num(taxa) === sug.valor && <p className="text-xs text-muted-foreground">Calculada: {sug.texto}.</p>}
+            {foraDasFaixas && <p className="text-xs text-highlight-strong">≈ {paraTexto(km!, 1)} km: fora das faixas de distância.</p>}
+            {tipo === "entrega" && config.modo === "distancia" && km == null && (
+              <TaxaPorDistancia
+                semOrigem={!origem}
+                semCliente={!partesDo(clienteId)}
+                buscando={buscando}
+                semLocal={semLocal}
+                onCalcular={calcularDistancia}
+              />
+            )}
           </CampoModal>
           <CampoModal id="enc-desc" rotulo="Desconto" erro={erros.desconto}>
             <div className="flex">
@@ -360,14 +486,39 @@ export function ModalEncomenda({
       {novoCliente && (
         <ModalCliente
           onFechar={() => setNovoCliente(false)}
-          onSalvo={(id, nome) => {
-            setCriados((l) => [...l, { id, nome }]);
-            setClienteId(id);
+          onSalvo={(id, nome, partes) => {
+            setCriados((l) => [...l, { id, nome, partes }]);
+            escolherCliente(id, partes);
             setNovoCliente(false);
           }}
         />
       )}
     </>
+  );
+}
+
+/** Aviso da taxa por distância quando ainda não dá para calcular. */
+function TaxaPorDistancia({
+  semOrigem,
+  semCliente,
+  buscando,
+  semLocal,
+  onCalcular,
+}: {
+  semOrigem: boolean;
+  semCliente: boolean;
+  buscando: boolean;
+  semLocal: boolean;
+  onCalcular: () => void;
+}) {
+  if (semOrigem) return <p className="text-xs text-muted-foreground">Cadastre o endereço de saída em Entregas › Taxas para calcular pela distância.</p>;
+  if (semCliente) return <p className="text-xs text-muted-foreground">Escolha um cliente com endereço cadastrado para calcular pela distância.</p>;
+  if (semLocal) return <p className="text-xs text-highlight-strong">Não achamos o endereço do cliente no mapa. Digite a taxa.</p>;
+  return (
+    <button type="button" disabled={buscando} onClick={onCalcular} className="flex items-center gap-1 self-start text-xs font-medium text-primary hover:underline disabled:opacity-60">
+      {buscando ? <LoaderCircle className="size-3.5 animate-spin" /> : <MapPin className="size-3.5" />}
+      Calcular pela distância
+    </button>
   );
 }
 

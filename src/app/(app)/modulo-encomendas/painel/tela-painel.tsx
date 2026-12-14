@@ -28,6 +28,7 @@ import { normalizar, plural } from "@/lib/texto";
 
 import { Cabecalho, Vazio } from "../../dashboard/graficos";
 import { ModalEncomenda } from "../_comum/modal-encomenda";
+import type { ContextoEntrega } from "../_comum/entregas";
 import {
   dataCurta,
   diaDaSemana,
@@ -75,11 +76,13 @@ export function TelaPainel({
   encomendas,
   clientes,
   catalogo,
+  entrega,
   hoje,
 }: {
   encomendas: Encomenda[];
   clientes: Cliente[];
   catalogo: ProdutoCatalogo[];
+  entrega: ContextoEntrega;
   hoje: string;
 }) {
   const [periodo, setPeriodo] = useState<Periodo>("mes");
@@ -412,6 +415,7 @@ export function TelaPainel({
         <ModalEncomenda
           clientes={clientes}
           catalogo={catalogo}
+          entrega={entrega}
           hoje={hoje}
           onFechar={() => setNova(false)}
           onSalva={(t, d) => {

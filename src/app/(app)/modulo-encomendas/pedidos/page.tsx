@@ -22,7 +22,7 @@ async function Conteudo() {
   await connection();
   const negocioId = await obterNegocioAtualId();
   const d = await carregarModulo(negocioId);
-  return <TelaPedidos encomendas={d.encomendas} clientes={d.clientes} catalogo={d.catalogo} hoje={d.hoje} />;
+  return <TelaPedidos encomendas={d.encomendas} clientes={d.clientes} catalogo={d.catalogo} entrega={d.entrega} hoje={d.hoje} />;
 }
 
 function Carregando() {

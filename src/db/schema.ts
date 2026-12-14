@@ -159,6 +159,8 @@ export const negocios = pgTable("negocios", {
     .default(30),
   /** Estoque > Etiquetas: papel, colunas e campos impressos (null = padrão). */
   etiquetasConfig: jsonb("etiquetas_config").$type<ConfigEtiquetas>(),
+  /** Encomendas > Entregas: como a taxa é cobrada e de onde saem as entregas (null = manual). */
+  entregasConfig: jsonb("entregas_config").$type<ConfigEntregas>(),
 });
 
 /**
@@ -1063,7 +1065,29 @@ export const etiquetasEmitidas = pgTable(
 /** Data importante do cliente (aniversário etc.): dia e mês, ano opcional. */
 export type DataImportante = { descricao: string; dia: number; mes: number; ano?: number | null };
 /** Endereço do cliente em partes (CEP buscado; número e complemento digitados). */
-export type EnderecoPartes = { cep: string; rua: string; numero: string; bairro: string; cidade: string; uf: string; complemento: string };
+export type EnderecoPartes = {
+  cep: string;
+  rua: string;
+  numero: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
+  complemento: string;
+  /** Coordenadas achadas pelo endereço (para a taxa por distância). */
+  lat?: number | null;
+  lon?: number | null;
+};
+
+/** Taxa de entrega: manual, fixa, pelo bairro ou pela distância (faixas em km, em linha reta). */
+export type ConfigEntregas = {
+  modo: "manual" | "fixa" | "bairro" | "distancia";
+  taxaFixa: number;
+  /** De onde saem as entregas (rota e distância). */
+  origem: EnderecoPartes | null;
+  faixas: { ateKm: number; taxa: number }[];
+};
+
+export const MODOS_ENTREGADOR = ["fixo", "bairro", "diaria"] as const;
 
 export const ENTREGAS = ["retirada", "entrega"] as const;
 export const PRODUCAO_ENCOMENDA = ["aguardando", "em_producao", "pronto"] as const;
@@ -1118,11 +1142,20 @@ export const encomendas = pgTable(
     obsInterna: text("obs_interna"),
     entregueEm: timestamp("entregue_em", { withTimezone: true }),
     canceladaEm: timestamp("cancelada_em", { withTimezone: true }),
+    /** Entregas: quem leva, bairro (taxa e pagamento) e o acerto que pagou o entregador. */
+    entregadorId: uuid("entregador_id").references((): AnyPgColumn => entregadores.id, { onDelete: "set null" }),
+    bairroId: uuid("bairro_id").references((): AnyPgColumn => bairrosEntrega.id, { onDelete: "set null" }),
+    acertoId: uuid("acerto_id").references((): AnyPgColumn => acertosEntregador.id, { onDelete: "set null" }),
+    /** Comprovante de entrega. */
+    recebidoPor: text("recebido_por"),
+    comprovanteFoto: text("comprovante_foto"),
+    comprovanteObs: text("comprovante_obs"),
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
     atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("encomendas_numero_unico").on(t.negocioId, t.numero),
+    index("encomendas_entregador_idx").on(t.entregadorId),
     index("encomendas_negocio_entrega_idx").on(t.negocioId, t.dataEntrega),
     index("encomendas_cliente_idx").on(t.clienteId),
   ],
@@ -1158,4 +1191,87 @@ export const encomendaEventos = pgTable(
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("encomenda_eventos_encomenda_idx").on(t.encomendaId, t.criadoEm)],
+);
+
+/** Entregadores: como são pagos (valor fixo, por bairro ou diária + valor por entrega). */
+export const entregadores = pgTable(
+  "entregadores",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    nome: text().notNull(),
+    /** Só dígitos. */
+    telefone: text(),
+    modo: text({ enum: MODOS_ENTREGADOR }).notNull().default("fixo"),
+    /** Valor por entrega (no modo bairro, o padrão para bairro sem valor). */
+    valorEntrega: numeric("valor_entrega", { precision: 12, scale: 2, mode: "number" }).notNull().default(0),
+    diaria: numeric({ precision: 12, scale: 2, mode: "number" }).notNull().default(0),
+    observacao: text(),
+    ativo: boolean().notNull().default(true),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("entregadores_negocio_idx").on(t.negocioId)],
+);
+
+/** Bairros atendidos: taxa cobrada do cliente e quanto o entregador recebe. */
+export const bairrosEntrega = pgTable(
+  "bairros_entrega",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    nome: text().notNull(),
+    taxa: numeric({ precision: 12, scale: 2, mode: "number" }).notNull().default(0),
+    /** Pago ao entregador (modo por bairro); nulo = o valor padrão dele. */
+    pagamento: numeric({ precision: 12, scale: 2, mode: "number" }),
+  },
+  (t) => [uniqueIndex("bairros_entrega_nome_unico").on(t.negocioId, sql`lower(${t.nome})`)],
+);
+
+/** Acerto com o entregador: paga as entregas e diárias pendentes de um período. */
+export const acertosEntregador = pgTable(
+  "acertos_entregador",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    entregadorId: uuid("entregador_id")
+      .notNull()
+      .references(() => entregadores.id, { onDelete: "cascade" }),
+    inicio: date({ mode: "string" }).notNull(),
+    fim: date({ mode: "string" }).notNull(),
+    entregas: integer().notNull(),
+    diarias: integer().notNull().default(0),
+    valor: numeric({ precision: 12, scale: 2, mode: "number" }).notNull(),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("acertos_entregador_idx").on(t.negocioId, t.entregadorId)],
+);
+
+/** Entregas feitas fora das encomendas (iFood, WhatsApp...), só para o acerto. */
+export const entregasAvulsas = pgTable(
+  "entregas_avulsas",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    negocioId: uuid("negocio_id")
+      .notNull()
+      .references(() => negocios.id, { onDelete: "cascade" }),
+    data: date({ mode: "string" }).notNull(),
+    canal: text(),
+    entregadorId: uuid("entregador_id")
+      .notNull()
+      .references(() => entregadores.id, { onDelete: "cascade" }),
+    quantidade: integer().notNull(),
+    /** Total a pagar ao entregador. */
+    valor: numeric({ precision: 12, scale: 2, mode: "number" }).notNull(),
+    /** Lançadas por bairro: quantas em cada um. */
+    porBairro: jsonb("por_bairro").$type<{ nome: string; quantidade: number; valor: number }[]>(),
+    acertoId: uuid("acerto_id").references(() => acertosEntregador.id, { onDelete: "set null" }),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("entregas_avulsas_negocio_idx").on(t.negocioId, t.data)],
 );

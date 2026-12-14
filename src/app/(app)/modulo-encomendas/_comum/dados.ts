@@ -3,9 +3,11 @@ import "server-only";
 import { and, asc, eq, gte, inArray } from "drizzle-orm";
 
 import { db } from "@/db";
-import { clientes, encomendaItens, encomendas } from "@/db/schema";
+import { bairrosEntrega, clientes, encomendaItens, encomendas, entregadores, negocios } from "@/db/schema";
+import { urlPublica } from "@/lib/r2";
 
 import { carregarTudo } from "../../modulo-precificacao/receitas/dados";
+import { configCompleta, type ContextoEntrega } from "./entregas";
 import { hojeBr, somarDias, type Cliente, type Encomenda, type ProdutoCatalogo } from "./tipos";
 
 /** Encomendas que interessam às telas: entrega a partir de ~13 meses atrás (e todas as futuras). */
@@ -57,6 +59,12 @@ export async function carregarEncomendas(negocioId: string, diasAtras = 400): Pr
     entregueEm: e.entregueEm?.toISOString() ?? null,
     canceladaEm: e.canceladaEm?.toISOString() ?? null,
     itens: porEncomenda.get(e.id) ?? [],
+    entregadorId: e.entregadorId,
+    bairroId: e.bairroId,
+    acertoId: e.acertoId,
+    recebidoPor: e.recebidoPor,
+    comprovanteFoto: e.comprovanteFoto ? urlPublica(e.comprovanteFoto) : null,
+    comprovanteObs: e.comprovanteObs,
   }));
 }
 
@@ -88,13 +96,37 @@ export async function catalogoProdutos(negocioId: string): Promise<ProdutoCatalo
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
+/** Entregadores, bairros e a forma de cobrar a taxa. */
+export async function carregarContextoEntrega(negocioId: string): Promise<ContextoEntrega> {
+  const [ents, bairros, [neg]] = await Promise.all([
+    db.select().from(entregadores).where(eq(entregadores.negocioId, negocioId)).orderBy(asc(entregadores.nome)),
+    db.select().from(bairrosEntrega).where(eq(bairrosEntrega.negocioId, negocioId)).orderBy(asc(bairrosEntrega.nome)),
+    db.select({ c: negocios.entregasConfig }).from(negocios).where(eq(negocios.id, negocioId)),
+  ]);
+  return {
+    entregadores: ents.map((e) => ({
+      id: e.id,
+      nome: e.nome,
+      telefone: e.telefone,
+      modo: e.modo,
+      valorEntrega: e.valorEntrega,
+      diaria: e.diaria,
+      observacao: e.observacao,
+      ativo: e.ativo,
+    })),
+    bairros: bairros.map((b) => ({ id: b.id, nome: b.nome, taxa: b.taxa, pagamento: b.pagamento })),
+    config: configCompleta(neg?.c),
+  };
+}
+
 /** Tudo o que as telas de pedidos precisam. */
 export async function carregarModulo(negocioId: string) {
-  const [lista, cadastro, catalogo] = await Promise.all([
+  const [lista, cadastro, catalogo, entrega] = await Promise.all([
     carregarEncomendas(negocioId),
     listarClientes(negocioId),
     catalogoProdutos(negocioId),
+    carregarContextoEntrega(negocioId),
   ]);
-  return { encomendas: lista, clientes: cadastro, catalogo, hoje: hojeBr() };
+  return { encomendas: lista, clientes: cadastro, catalogo, entrega, hoje: hojeBr() };
 }
 

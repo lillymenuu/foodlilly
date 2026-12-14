@@ -6,11 +6,13 @@ import { z } from "zod";
 
 import { db } from "@/db";
 import {
+  bairrosEntrega,
   clientes,
   encomendaEventos,
   encomendaItens,
   encomendas,
   ENTREGAS,
+  entregadores,
   fichas,
   PRODUCAO_ENCOMENDA,
 } from "@/db/schema";
@@ -41,6 +43,8 @@ const esquemaCliente = z.object({
       cidade: textoOpcional(100),
       uf: z.string().trim().toUpperCase().refine((v) => !v || /^[A-Z]{2}$/.test(v), "UF inválida."),
       complemento: textoOpcional(100),
+      lat: z.number().min(-90).max(90).nullable().optional(),
+      lon: z.number().min(-180).max(180).nullable().optional(),
     })
     .nullable(),
   datas: z
@@ -127,6 +131,8 @@ const esquemaEncomenda = z
     horaEntrega: z.string().regex(/^$|^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida (ex.: 14:30)."),
     tipoEntrega: z.enum([...ENTREGAS, ""]),
     endereco: textoOpcional(300),
+    entregadorId: z.string().optional(),
+    bairroId: z.string().optional(),
     producao: z.enum(PRODUCAO_ENCOMENDA),
     itens: z
       .array(
@@ -157,6 +163,10 @@ async function evento(encomendaId: string, tipo: string, descricao: string) {
 }
 
 /** Confere o cliente e os produtos do negócio; monta as colunas gravadas. */
+const falhaPreparo = (mensagem: string, campo: string, texto: string) => ({
+  erro: { ok: false as const, mensagem, erros: { [campo]: texto } as Record<string, string> },
+});
+
 async function preparar(negocioId: string, d: z.output<typeof esquemaEncomenda>) {
   let cliente: { id: string; nome: string } | null = null;
   if (d.clienteId) {
@@ -164,7 +174,7 @@ async function preparar(negocioId: string, d: z.output<typeof esquemaEncomenda>)
       .select({ id: clientes.id, nome: clientes.nome })
       .from(clientes)
       .where(and(eq(clientes.id, d.clienteId), eq(clientes.negocioId, negocioId)));
-    if (!c) return { erro: { ok: false as const, mensagem: "Cliente não encontrado.", erros: { clienteId: "Escolha o cliente." } } };
+    if (!c) return falhaPreparo("Cliente não encontrado.", "clienteId", "Escolha o cliente.");
     cliente = c;
   }
   const idsFichas = [...new Set(d.itens.map((i) => i.fichaId).filter((x): x is string => !!x))];
@@ -179,6 +189,26 @@ async function preparar(negocioId: string, d: z.output<typeof esquemaEncomenda>)
       : [],
   );
   const itens = d.itens.map((i) => ({ ...i, fichaId: i.fichaId && validas.has(i.fichaId) ? i.fichaId : null }));
+  // Entregador e bairro só valem na entrega e precisam ser do negócio.
+  const ehEntrega = d.tipoEntrega === "entrega";
+  let entregadorId: string | null = null;
+  let bairroId: string | null = null;
+  if (ehEntrega && d.entregadorId) {
+    const [x] = await db
+      .select({ id: entregadores.id })
+      .from(entregadores)
+      .where(and(eq(entregadores.id, d.entregadorId), eq(entregadores.negocioId, negocioId)));
+    if (!x) return falhaPreparo("Entregador não encontrado.", "entregadorId", "Escolha o entregador.");
+    entregadorId = x.id;
+  }
+  if (ehEntrega && d.bairroId) {
+    const [x] = await db
+      .select({ id: bairrosEntrega.id })
+      .from(bairrosEntrega)
+      .where(and(eq(bairrosEntrega.id, d.bairroId), eq(bairrosEntrega.negocioId, negocioId)));
+    if (!x) return falhaPreparo("Bairro não encontrado.", "bairroId", "Escolha o bairro.");
+    bairroId = x.id;
+  }
   const { total } = totais({ itens, taxaEntrega: d.taxaEntrega, desconto: d.desconto, descontoTipo: d.descontoTipo });
   return {
     itens,
@@ -189,7 +219,9 @@ async function preparar(negocioId: string, d: z.output<typeof esquemaEncomenda>)
       dataEntrega: d.dataEntrega,
       horaEntrega: d.horaEntrega || null,
       tipoEntrega: d.tipoEntrega || null,
-      endereco: d.tipoEntrega === "entrega" ? d.endereco || null : null,
+      endereco: ehEntrega ? d.endereco || null : null,
+      entregadorId,
+      bairroId,
       producao: d.producao,
       taxaEntrega: d.taxaEntrega,
       desconto: d.desconto,
@@ -274,7 +306,7 @@ export async function salvarEncomenda(
 
 async function daEncomenda(negocioId: string, id: string) {
   const [e] = await db
-    .select({ id: encomendas.id, total: encomendas.total, numero: encomendas.numero })
+    .select({ id: encomendas.id, total: encomendas.total, numero: encomendas.numero, acertoId: encomendas.acertoId })
     .from(encomendas)
     .where(and(eq(encomendas.id, id), eq(encomendas.negocioId, negocioId)));
   return e;
@@ -300,7 +332,10 @@ export async function mudarProducao(id: string, producao: string): Promise<Resul
 export async function marcarEntregue(id: string, entregue: boolean): Promise<ResultadoSalvar> {
   const negocioId = await obterNegocioAtualId();
   try {
-    if (!(await daEncomenda(negocioId, id))) return NAO_ENCONTRADA;
+    const enc = await daEncomenda(negocioId, id);
+    if (!enc) return NAO_ENCONTRADA;
+    if (!entregue && enc.acertoId)
+      return { ok: false, mensagem: "Esta entrega já foi paga num acerto com o entregador. Desfaça o acerto antes." };
     await db
       .update(encomendas)
       .set(entregue ? { entregueEm: new Date(), producao: "pronto", atualizadoEm: new Date() } : { entregueEm: null, atualizadoEm: new Date() })

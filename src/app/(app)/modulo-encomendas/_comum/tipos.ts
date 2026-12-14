@@ -59,6 +59,15 @@ export type Encomenda = {
   entregueEm: string | null;
   canceladaEm: string | null;
   itens: ItemEncomenda[];
+  entregadorId: string | null;
+  bairroId: string | null;
+  /** Acerto com o entregador que pagou esta entrega. */
+  acertoId: string | null;
+  /** Comprovante de entrega. */
+  recebidoPor: string | null;
+  /** Endereço público da foto do comprovante. */
+  comprovanteFoto: string | null;
+  comprovanteObs: string | null;
 };
 
 /** Produto do Precificar que pode entrar na encomenda (preço da ficha). */

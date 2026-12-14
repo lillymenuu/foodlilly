@@ -53,6 +53,7 @@ import {
   type Evento,
 } from "../_comum/actions";
 import { ModalEncomenda } from "../_comum/modal-encomenda";
+import type { ContextoEntrega } from "../_comum/entregas";
 import {
   dataBr,
   dataCurta,
@@ -105,11 +106,13 @@ export function TelaPedidos({
   encomendas,
   clientes,
   catalogo,
+  entrega,
   hoje,
 }: {
   encomendas: Encomenda[];
   clientes: Cliente[];
   catalogo: ProdutoCatalogo[];
+  entrega: ContextoEntrega;
   hoje: string;
 }) {
   const [periodo, setPeriodo] = useState<Periodo>("mes");
@@ -448,6 +451,7 @@ export function TelaPedidos({
           encomenda={modal.tipo === "editar" ? modal.e : undefined}
           clientes={clientes}
           catalogo={catalogo}
+          entrega={entrega}
           hoje={hoje}
           dataInicial={periodo === "hoje" ? hoje : undefined}
           onFechar={() => setModal(null)}
