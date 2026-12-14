@@ -84,12 +84,13 @@ export async function listarClientes(negocioId: string): Promise<Cliente[]> {
   }));
 }
 
-/** Produtos do Precificar com o preço de venda calculado da ficha. */
+/** Produtos do Precificar com o preço da ficha: o preço final escolhido ou, sem ele, o calculado. */
 export async function catalogoProdutos(negocioId: string): Promise<ProdutoCatalogo[]> {
   const { fichas, resultados } = await carregarTudo(negocioId);
   return fichas
     .filter((f) => f.tipo === "produto")
     .map((f) => {
+      if (f.precoFinal && f.precoFinal > 0) return { id: f.id, nome: f.nome, preco: f.precoFinal };
       const p = resultados.get(f.id)?.preco;
       return { id: f.id, nome: f.nome, preco: p?.valido && p.preco > 0 ? Math.round(p.preco * 100) / 100 : null };
     })

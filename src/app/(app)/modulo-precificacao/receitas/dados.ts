@@ -209,6 +209,7 @@ export async function listarFichas(negocioId: string): Promise<FichaBase[]> {
     tempoPreparoMin: f.tempoPreparoMin,
     margem: f.margem,
     margemRevenda: f.margemRevenda,
+    precoFinal: f.precoFinal,
     embalagemNoPreco: f.embalagemNoPreco,
     embalagemCobranca: f.embalagemCobranca,
     margemEmbalagem: f.margemEmbalagem,

@@ -442,6 +442,8 @@ export const fichas = pgTable(
       scale: 2,
       mode: "number",
     }),
+    /** Produtos: preço que o negócio decidiu cobrar (acima ou abaixo do calculado); nulo = o calculado. */
+    precoFinal: numeric("preco_final", { precision: 12, scale: 2, mode: "number" }),
     /** Produtos: false = embalagem fora do preço (venda no balcão sem cobrar a embalagem). */
     embalagemNoPreco: boolean("embalagem_no_preco").notNull().default(true),
     /** Produtos: "margem" = embalagem no custo com a margem do produto; "repassar" = repassada à parte. */

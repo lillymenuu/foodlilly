@@ -1,0 +1,1 @@
+ALTER TABLE "fichas" ADD COLUMN "preco_final" numeric(12, 2);

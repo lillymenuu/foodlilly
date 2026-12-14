@@ -29,6 +29,7 @@ import {
   ShoppingBag,
   Soup,
   Store,
+  Tag,
   Trash,
   Users,
   Utensils,
@@ -51,6 +52,7 @@ import {
   formatarMoedaPrecisa,
   formatarPercentual,
   mascaraMilhar,
+  mascaraMoeda,
   paraNumero,
   paraTexto,
 } from "@/lib/numero-br";
@@ -170,6 +172,8 @@ type Estado = {
   tipo: TipoFicha;
   margem: string;
   margemRevenda: string;
+  /** Produtos: preço que o negócio cobra de verdade (vazio = o calculado). */
+  precoFinal: string;
   /** Produtos: como a embalagem entra no preço. */
   embalagemNoPreco: boolean;
   embalagemCobranca: CobrancaEmbalagem;
@@ -188,6 +192,7 @@ function estadoInicial(tipo: TipoFicha, f: FichaBase | null): Estado {
     // Só produtos têm margem; sem valor salvo, começa com a margem padrão.
     margem: tipo === "produto" ? texto(f?.margem ?? MARGEM_PADRAO) : "",
     margemRevenda: texto(f?.margemRevenda),
+    precoFinal: f?.precoFinal ? paraTexto(f.precoFinal, 2) : "",
     embalagemNoPreco: f?.embalagemNoPreco ?? true,
     embalagemCobranca: f?.embalagemCobranca ?? "margem",
     margemEmbalagem: texto(f?.margemEmbalagem ?? 0),
@@ -439,6 +444,7 @@ export function EditorFicha(props: PropsEditor) {
     const peso = numeroOuNull(estado.peso);
     const margem = numeroOuNull(estado.margem);
     const margemRevenda = numeroOuNull(estado.margemRevenda);
+    const precoFinal = numeroOuNull(estado.precoFinal);
     const margemEmbalagem = numeroOuNull(estado.margemEmbalagem) ?? 0;
     if (!estado.nome.trim()) e.nome = "Informe o nome.";
     if (!rendimento || rendimento <= 0) e.rendimento = "Informe o rendimento.";
@@ -454,6 +460,8 @@ export function EditorFicha(props: PropsEditor) {
       (margemRevenda == null || margemRevenda < 0 || margemRevenda > 95)
     )
       e.margemRevenda = "Use de 0 a 95%.";
+    if (estado.precoFinal.trim() && (precoFinal == null || precoFinal <= 0))
+      e.precoFinal = "Preço inválido.";
     if (
       tipo === "produto" &&
       estado.embalagemCobranca === "repassar" &&
@@ -475,6 +483,7 @@ export function EditorFicha(props: PropsEditor) {
       tempoPreparoMin: Math.round(tempoPreparo),
       margem: tipo === "produto" ? margem : null,
       margemRevenda: tipo === "produto" ? margemRevenda : null,
+      precoFinal: tipo === "produto" && estado.precoFinal.trim() ? precoFinal : null,
       embalagemNoPreco: estado.embalagemNoPreco,
       embalagemCobranca: estado.embalagemCobranca,
       margemEmbalagem:
@@ -555,6 +564,17 @@ export function EditorFicha(props: PropsEditor) {
     estado.itens.length === 0 && "composição",
   ].filter(Boolean) as string[];
   const nivelMargem = classificarMargem(margemNum);
+  // Preço final escolhido: o que passar do calculado ainda paga imposto e maquineta.
+  const precoFinalNum = numeroOuNull(estado.precoFinal);
+  const final =
+    tipo === "produto" && p?.valido && precoFinalNum && precoFinalNum > 0
+      ? (() => {
+          const { imposto, taxaCredito } = props.parametros;
+          const lucro = p.lucro + (precoFinalNum - p.preco) * (1 - imposto - taxaCredito);
+          const margem = (lucro / precoFinalNum) * 100;
+          return { lucro, margem, nivel: classificarMargem(margem) };
+        })()
+      : null;
   const embalagemFora = tipo === "produto" && !estado.embalagemNoPreco;
   // Selo só nos produtos (classificação da margem).
   const selo =
@@ -872,6 +892,27 @@ export function EditorFicha(props: PropsEditor) {
                 rotulo="Preço revenda"
                 valor={p?.valido ? formatarMoeda(p.revenda) : "—"}
                 dica={`Margem ${estado.margemRevenda.trim() || MARGEM_REVENDA_PADRAO}%`}
+              />
+              <CampoNumeroFicha
+                leitura={leitura}
+                id="precoFinal"
+                rotulo="Preço final (R$)"
+                icone={Tag}
+                sufixo=""
+                valor={leitura && !estado.precoFinal.trim() ? "—" : estado.precoFinal}
+                placeholder={p?.valido ? paraTexto(p.preco, 2) : "0,00"}
+                erro={erros.precoFinal}
+                selo={final ? final.nivel : undefined}
+                alerta={final?.nivel.nivel === "ruim"}
+                dica={
+                  final
+                    ? `Lucro ${formatarMoeda(final.lucro)} · margem ${paraTexto(final.margem, 1)}%`
+                    : leitura
+                      ? "Usa o preço venda calculado."
+                      : "Quanto você cobra. Vazio = preço venda."
+                }
+                // Zerado volta a vazio (= usa o preço calculado).
+                onAlterar={(v) => set("precoFinal", /[1-9]/.test(v) ? mascaraMoeda(v) : "")}
               />
             </dl>
           ) : (

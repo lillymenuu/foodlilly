@@ -49,6 +49,8 @@ export type FichaBase = {
   tempoPreparoMin: number | null;
   margem: number | null;
   margemRevenda: number | null;
+  /** Produtos: preço de venda escolhido pelo negócio; nulo = o calculado. */
+  precoFinal?: number | null;
   embalagemNoPreco: boolean;
   embalagemCobranca: CobrancaEmbalagem;
   /** Margem sobre a embalagem repassada (%). */
