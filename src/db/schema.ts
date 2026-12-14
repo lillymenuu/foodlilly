@@ -1062,6 +1062,8 @@ export const etiquetasEmitidas = pgTable(
 
 /** Data importante do cliente (aniversário etc.): dia e mês, ano opcional. */
 export type DataImportante = { descricao: string; dia: number; mes: number; ano?: number | null };
+/** Endereço do cliente em partes (CEP buscado; número e complemento digitados). */
+export type EnderecoPartes = { cep: string; rua: string; numero: string; bairro: string; cidade: string; uf: string; complemento: string };
 
 export const ENTREGAS = ["retirada", "entrega"] as const;
 export const PRODUCAO_ENCOMENDA = ["aguardando", "em_producao", "pronto"] as const;
@@ -1077,16 +1079,10 @@ export const clientes = pgTable(
     nome: text().notNull(),
     /** Só dígitos (com DDD). */
     whatsapp: text(),
-    instagram: text(),
-    empresa: text(),
-    telefone: text(),
-    email: text(),
+    /** Texto montado das partes (é o que vai para a encomenda). */
     endereco: text(),
+    enderecoPartes: jsonb("endereco_partes").$type<EnderecoPartes>(),
     datas: jsonb().$type<DataImportante[]>().notNull().default([]),
-    sabores: jsonb().$type<string[]>().notNull().default([]),
-    restricoes: jsonb().$type<string[]>().notNull().default([]),
-    entregaPreferida: text("entrega_preferida", { enum: ENTREGAS }),
-    observacoes: text(),
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
     atualizadoEm: timestamp("atualizado_em", { withTimezone: true }).notNull().defaultNow(),
   },

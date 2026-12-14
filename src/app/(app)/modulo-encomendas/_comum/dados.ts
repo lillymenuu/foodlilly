@@ -70,16 +70,9 @@ export async function listarClientes(negocioId: string): Promise<Cliente[]> {
     id: c.id,
     nome: c.nome,
     whatsapp: c.whatsapp,
-    instagram: c.instagram,
-    empresa: c.empresa,
-    telefone: c.telefone,
-    email: c.email,
     endereco: c.endereco,
+    enderecoPartes: c.enderecoPartes,
     datas: c.datas ?? [],
-    sabores: c.sabores ?? [],
-    restricoes: c.restricoes ?? [],
-    entregaPreferida: c.entregaPreferida,
-    observacoes: c.observacoes,
   }));
 }
 

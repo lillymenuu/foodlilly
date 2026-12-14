@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, Sparkles, Trash2, UserPlus } from "lucide-react";
+import { Plus, Trash2, UserPlus } from "lucide-react";
 import { cn } from "cn";
 
 import { CampoModal, ModalFormulario } from "@/components/cadastro";
@@ -81,7 +81,6 @@ export function ModalEncomenda({
   const [erroGeral, setErroGeral] = useState<string>();
   const [salvando, iniciar] = useTransition();
 
-  const cliente = clientes.find((c) => c.id === clienteId);
   const opcoesClientes = [
     ...clientes.map((c) => ({ id: c.id, nome: c.nome })),
     ...criados.filter((c) => !clientes.some((x) => x.id === c.id)),
@@ -98,7 +97,6 @@ export function ModalEncomenda({
   function escolherCliente(id: string) {
     setClienteId(id);
     const c = clientes.find((x) => x.id === id);
-    if (c && !tipo && c.entregaPreferida) setTipo(c.entregaPreferida);
     if (c?.endereco && !endereco) setEndereco(c.endereco);
   }
 
@@ -153,8 +151,6 @@ export function ModalEncomenda({
     });
   }
 
-  const preferencias = cliente ? [...cliente.sabores, ...cliente.restricoes] : [];
-
   return (
     <>
       <ModalFormulario
@@ -191,12 +187,6 @@ export function ModalEncomenda({
               <UserPlus className="size-4" />
             </button>
           </div>
-          {preferencias.length > 0 && (
-            <p className="flex flex-wrap items-center gap-1 rounded-lg bg-highlight-soft/60 px-2.5 py-1.5 text-xs">
-              <Sparkles className="size-3.5 text-highlight-strong" />
-              <span className="font-medium">Gosta de:</span> {preferencias.join(" · ")}
-            </p>
-          )}
         </CampoModal>
 
         <div className="grid grid-cols-2 gap-4">

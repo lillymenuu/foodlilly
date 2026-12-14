@@ -5,6 +5,8 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 
+import { SelectNativo } from "@/components/cadastro/select-nativo";
+
 /**
  * Campo de data do sistema: digitação com máscara (dd/mm/aaaa) + calendário próprio, no
  * visual dos seletores (abre abaixo do campo, cantos arredondados, animação suave).
@@ -220,14 +222,18 @@ export function CampoData({
   );
 }
 
-function Calendario({
+/** Calendário (o do CampoData); também usado solto, dentro de modais. */
+export function Calendario({
   valor,
-  permitido,
+  permitido = () => true,
   onEscolher,
+  anos,
 }: {
   valor: string;
-  permitido: (v: string) => boolean;
+  permitido?: (v: string) => boolean;
   onEscolher: (v: string) => void;
+  /** Mês e ano escolhidos em listas no topo (ex.: aniversários), entre estes anos. */
+  anos?: { de: number; ate: number };
 }) {
   const hoje = hojeIso();
   const inicial = valor || hoje;
@@ -265,9 +271,32 @@ function Calendario({
         >
           <ChevronLeft className="size-5" />
         </button>
-        <p className="text-lg font-semibold" aria-live="polite">
-          {MESES[mes.mes]} <span className="font-medium">{mes.ano}</span>
-        </p>
+        {anos ? (
+          <div className="flex min-w-0 flex-1 gap-1.5 px-1.5">
+            <div className="min-w-0 flex-[1.4]">
+              <SelectNativo aria-label="Mês" value={String(mes.mes)} onChange={(e) => setMes((x) => ({ ...x, mes: +e.target.value }))} className="h-9">
+                {MESES.map((m, i) => (
+                  <option key={m} value={String(i)}>
+                    {m}
+                  </option>
+                ))}
+              </SelectNativo>
+            </div>
+            <div className="min-w-0 flex-1">
+              <SelectNativo aria-label="Ano" value={String(mes.ano)} onChange={(e) => setMes((x) => ({ ...x, ano: +e.target.value }))} className="h-9">
+                {Array.from({ length: anos.ate - anos.de + 1 }, (_, i) => anos.ate - i).map((a) => (
+                  <option key={a} value={String(a)}>
+                    {a}
+                  </option>
+                ))}
+              </SelectNativo>
+            </div>
+          </div>
+        ) : (
+          <p className="text-lg font-semibold" aria-live="polite">
+            {MESES[mes.mes]} <span className="font-medium">{mes.ano}</span>
+          </p>
+        )}
         <button
           type="button"
           onClick={() => mudarMes(1)}

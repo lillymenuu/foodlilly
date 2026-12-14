@@ -275,7 +275,7 @@ export const navegacao: Modulo[] = [
         titulo: "Clientes",
         href: "/modulo-encomendas/clientes",
         icone: Users,
-        descricao: "Contatos, preferências e datas importantes.",
+        descricao: "Contatos, endereços e datas importantes.",
       },
       {
         titulo: "Entregas",

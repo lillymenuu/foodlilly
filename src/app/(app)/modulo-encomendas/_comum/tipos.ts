@@ -1,8 +1,8 @@
 /** Tipos e regras das encomendas (puro: servidor e navegador). */
 
-import type { DataImportante } from "@/db/schema";
+import type { DataImportante, EnderecoPartes } from "@/db/schema";
 
-export type { DataImportante };
+export type { DataImportante, EnderecoPartes };
 export type TipoEntrega = "retirada" | "entrega";
 export type Producao = "aguardando" | "em_producao" | "pronto";
 export type DescontoTipo = "valor" | "percentual";
@@ -23,16 +23,10 @@ export type Cliente = {
   id: string;
   nome: string;
   whatsapp: string | null;
-  instagram: string | null;
-  empresa: string | null;
-  telefone: string | null;
-  email: string | null;
+  /** Texto do endereço (montado das partes). */
   endereco: string | null;
+  enderecoPartes: EnderecoPartes | null;
   datas: DataImportante[];
-  sabores: string[];
-  restricoes: string[];
-  entregaPreferida: TipoEntrega | null;
-  observacoes: string | null;
 };
 
 export type ItemEncomenda = {
@@ -70,10 +64,27 @@ export type Encomenda = {
 /** Produto do Precificar que pode entrar na encomenda (preço da ficha). */
 export type ProdutoCatalogo = { id: string; nome: string; preco: number | null };
 
-export const SABORES_SUGERIDOS = [
-  "Brigadeiro", "Ninho", "Chocolate", "Morango", "Doce de leite", "Prestígio", "Maracujá", "Red velvet",
+export const ENDERECO_VAZIO: EnderecoPartes = { cep: "", rua: "", numero: "", bairro: "", cidade: "", uf: "", complemento: "" };
+
+/** "12345678" -> "12345-678". */
+export const mascaraCep = (v: string) => {
+  const d = v.replace(/\D/g, "").slice(0, 8);
+  return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+};
+
+/** "Rua das Flores, 123 · Apto 2 · Centro · Fortaleza/CE · CEP 60000-000". */
+export function textoEndereco(p: EnderecoPartes) {
+  const rua = [p.rua.trim(), p.numero.trim()].filter(Boolean).join(", ");
+  const cidade = [p.cidade.trim(), p.uf.trim().toUpperCase()].filter(Boolean).join("/");
+  const cep = p.cep.replace(/\D/g, "");
+  return [rua, p.complemento.trim(), p.bairro.trim(), cidade, cep.length === 8 ? `CEP ${mascaraCep(cep)}` : ""].filter(Boolean).join(" · ");
+}
+
+export const MESES_LONGOS = [
+  "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
 ];
-export const RESTRICOES_SUGERIDAS = ["Sem lactose", "Sem glúten", "Sem açúcar", "Sem nozes", "Vegano"];
+/** "18 de dezembro" (+ " de 1990" quando há ano). */
+export const textoData = (d: DataImportante) => `${d.dia} de ${MESES_LONGOS[d.mes - 1]}${d.ano ? ` de ${d.ano}` : ""}`;
 
 export const LIMITES = {
   nome: 120,
@@ -82,7 +93,6 @@ export const LIMITES = {
   itens: 60,
   valor: 9_999_999.99,
   quantidade: 99_999,
-  tags: 20,
   datas: 12,
 };
 

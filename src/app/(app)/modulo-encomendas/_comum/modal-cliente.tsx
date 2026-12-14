@@ -1,23 +1,38 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { CalendarHeart, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { useRef, useState, useTransition } from "react";
+import { CalendarHeart, LoaderCircle, MapPin, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
 import { CampoModal, ModalFormulario } from "@/components/cadastro";
-import { SelectNativo } from "@/components/cadastro/select-nativo";
+import { Calendario } from "@/components/campo-data";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { mascaraTelefone } from "@/lib/cadastro";
 
 import { salvarCliente, type DadosCliente } from "./actions";
-import { LIMITES, RESTRICOES_SUGERIDAS, SABORES_SUGERIDOS, type Cliente } from "./tipos";
-
-const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+import {
+  ENDERECO_VAZIO,
+  hojeBr,
+  LIMITES,
+  mascaraCep,
+  MESES_LONGOS,
+  textoData,
+  textoEndereco,
+  type Cliente,
+  type DataImportante,
+  type EnderecoPartes,
+} from "./tipos";
 
 export const classeTextarea =
   "w-full resize-y rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
-type DataTexto = { descricao: string; dia: string; mes: string; ano: string };
+/** Endereço salvo antes das partes (só texto): vira a "rua" para não se perder. */
+function partesIniciais(c?: Cliente): EnderecoPartes | null {
+  if (c?.enderecoPartes) return { ...ENDERECO_VAZIO, ...c.enderecoPartes };
+  if (c?.endereco) return { ...ENDERECO_VAZIO, rua: c.endereco.slice(0, 150) };
+  return null;
+}
 
 /** Cadastro e edição de cliente (também aberto por cima da encomenda). */
 export function ModalCliente({
@@ -32,51 +47,23 @@ export function ModalCliente({
   onFechar: () => void;
   onSalvo: (id: string, nome: string) => void;
 }) {
-  const [d, setD] = useState({
-    nome: cliente?.nome ?? nomeInicial ?? "",
-    whatsapp: mascaraTelefone(cliente?.whatsapp ?? "", "BR"),
-    instagram: cliente?.instagram ? `@${cliente.instagram}` : "",
-    empresa: cliente?.empresa ?? "",
-    telefone: mascaraTelefone(cliente?.telefone ?? "", "BR"),
-    email: cliente?.email ?? "",
-    endereco: cliente?.endereco ?? "",
-    entregaPreferida: cliente?.entregaPreferida ?? "",
-    observacoes: cliente?.observacoes ?? "",
-  });
-  const [datas, setDatas] = useState<DataTexto[]>(
-    (cliente?.datas ?? []).map((x) => ({ descricao: x.descricao, dia: String(x.dia), mes: String(x.mes), ano: x.ano ? String(x.ano) : "" })),
-  );
-  const [sabores, setSabores] = useState<string[]>(cliente?.sabores ?? []);
-  const [restricoes, setRestricoes] = useState<string[]>(cliente?.restricoes ?? []);
+  const [nome, setNome] = useState(cliente?.nome ?? nomeInicial ?? "");
+  const [whatsapp, setWhatsapp] = useState(mascaraTelefone(cliente?.whatsapp ?? "", "BR"));
+  const [endereco, setEndereco] = useState<EnderecoPartes | null>(partesIniciais(cliente));
+  const [datas, setDatas] = useState<DataImportante[]>(cliente?.datas ?? []);
+  // Modais por cima: endereço e data (índice editado ou "nova").
+  const [modalEndereco, setModalEndereco] = useState(false);
+  const [modalData, setModalData] = useState<number | "nova" | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erroGeral, setErroGeral] = useState<string>();
   const [salvando, iniciar] = useTransition();
-  const muda = (k: keyof typeof d, v: string) => {
-    setD((x) => ({ ...x, [k]: v }));
-    setErros((e) => ({ ...e, [k]: "" }));
-  };
 
   function enviar() {
-    const e: Record<string, string> = {};
-    if (!d.nome.trim()) e.nome = "Informe o nome.";
-    const datasOk = datas.filter((x) => x.descricao.trim() || x.dia || x.mes);
-    datasOk.forEach((x, i) => {
-      const dia = +x.dia;
-      const mes = +x.mes;
-      if (!x.descricao.trim() || !(dia >= 1 && dia <= 31) || !(mes >= 1 && mes <= 12)) e[`data-${i}`] = "Preencha a descrição, o dia e o mês.";
-      if (x.ano && !(+x.ano >= 1900 && +x.ano <= 2100)) e[`data-${i}`] = "Ano inválido.";
-    });
-    if (Object.keys(e).length) return setErros(e);
-    const dados: DadosCliente = {
-      ...d,
-      entregaPreferida: d.entregaPreferida as DadosCliente["entregaPreferida"],
-      datas: datasOk.map((x) => ({ descricao: x.descricao.trim(), dia: +x.dia, mes: +x.mes, ano: x.ano ? +x.ano : null })),
-      sabores,
-      restricoes,
-    };
+    if (!nome.trim()) return setErros({ nome: "Informe o nome." });
+    const dados: DadosCliente = { nome, whatsapp, endereco, datas };
     iniciar(async () => {
       const r = await salvarCliente(dados, cliente?.id);
-      if (r.ok && r.id) onSalvo(r.id, r.nome ?? d.nome);
+      if (r.ok && r.id) onSalvo(r.id, r.nome ?? nome);
       else if (!r.ok) {
         setErros(r.erros ?? {});
         setErroGeral(r.mensagem);
@@ -84,178 +71,396 @@ export function ModalCliente({
     });
   }
 
+  const textoEnd = endereco ? textoEndereco(endereco) : "";
+  const ordenadas = datas.map((d, i) => ({ d, i })).sort((a, b) => a.d.mes - b.d.mes || a.d.dia - b.d.dia);
+
+  return (
+    <>
+      <ModalFormulario
+        editando={!!cliente}
+        item="cliente"
+        subtitulo={cliente?.nome}
+        largo
+        descricaoNovo="Contato, endereço e datas importantes."
+        salvando={salvando}
+        erroGeral={erroGeral}
+        onFechar={onFechar}
+        onEnviar={enviar}
+      >
+        <CampoModal id="cli-nome" rotulo="Nome *" erro={erros.nome}>
+          <Input
+            id="cli-nome"
+            value={nome}
+            maxLength={LIMITES.nome}
+            placeholder="Ex.: Maria Silva"
+            aria-invalid={!!erros.nome}
+            onChange={(e) => {
+              setNome(e.target.value);
+              setErros((x) => ({ ...x, nome: "" }));
+            }}
+            className="h-10"
+          />
+        </CampoModal>
+        <CampoModal id="cli-zap" rotulo="WhatsApp" erro={erros.whatsapp}>
+          <Input
+            id="cli-zap"
+            inputMode="tel"
+            value={whatsapp}
+            placeholder="(11) 99999-9999"
+            aria-invalid={!!erros.whatsapp}
+            onChange={(e) => {
+              setWhatsapp(mascaraTelefone(e.target.value, "BR"));
+              setErros((x) => ({ ...x, whatsapp: "" }));
+            }}
+            className="h-10"
+          />
+        </CampoModal>
+
+        {/* Endereço */}
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-medium">Endereço</p>
+          <p className="text-xs text-muted-foreground">Vem preenchido nas encomendas com entrega.</p>
+          {textoEnd ? (
+            <div className="flex items-start gap-3 rounded-xl bg-muted/50 p-3 ring-1 ring-foreground/10">
+              <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
+              <p className="min-w-0 flex-1 text-sm">{textoEnd}</p>
+              <div className="flex shrink-0 gap-1">
+                <button type="button" aria-label="Editar endereço" onClick={() => setModalEndereco(true)} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground">
+                  <Pencil className="size-4" />
+                </button>
+                <button type="button" aria-label="Remover endereço" onClick={() => setEndereco(null)} className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setModalEndereco(true)}
+              className="flex h-10 items-center gap-2 rounded-lg border border-dashed border-input px-3 text-sm text-muted-foreground transition-colors hover:border-primary hover:bg-primary-soft hover:text-primary"
+            >
+              <Search className="size-4" />
+              Buscar endereço pelo CEP
+            </button>
+          )}
+          {erros.endereco && <p className="text-xs text-destructive">{erros.endereco}</p>}
+        </div>
+
+        {/* Datas importantes */}
+        <div className="flex flex-col gap-3 border-t pt-5">
+          <div>
+            <p className="flex items-center gap-2 font-semibold">
+              <CalendarHeart className="size-4 text-highlight-strong" />
+              Datas importantes
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Aniversários e datas da família. Aparecem no Painel para você lembrar de oferecer no dia certo.
+            </p>
+          </div>
+          {ordenadas.length > 0 && (
+            <ul className="flex flex-col gap-2">
+              {ordenadas.map(({ d, i }) => (
+                <li key={i} className="flex items-center gap-3 rounded-xl bg-muted/50 py-2 pr-1.5 pl-3 ring-1 ring-foreground/10">
+                  <span className="flex w-11 shrink-0 flex-col items-center rounded-lg bg-card py-1 text-center ring-1 ring-foreground/10">
+                    <span className="text-sm leading-tight font-bold tabular-nums">{String(d.dia).padStart(2, "0")}</span>
+                    <span className="text-[10px] leading-tight text-muted-foreground uppercase">{MESES_LONGOS[d.mes - 1].slice(0, 3)}</span>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{d.descricao}</p>
+                    <p className="text-xs text-muted-foreground">{textoData(d)}</p>
+                  </div>
+                  <button type="button" aria-label={`Editar ${d.descricao}`} onClick={() => setModalData(i)} className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground">
+                    <Pencil className="size-4" />
+                  </button>
+                  <button type="button" aria-label={`Remover ${d.descricao}`} onClick={() => setDatas((l) => l.filter((_, j) => j !== i))} className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+                    <Trash2 className="size-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {datas.length < LIMITES.datas && (
+            <button type="button" onClick={() => setModalData("nova")} className="flex w-fit items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-primary hover:bg-primary-soft">
+              <Plus className="size-4" />
+              Adicionar data
+            </button>
+          )}
+        </div>
+      </ModalFormulario>
+
+      {modalEndereco && (
+        <ModalEndereco
+          inicial={endereco}
+          onFechar={() => setModalEndereco(false)}
+          onSalvar={(p) => {
+            setEndereco(p);
+            setErros((x) => ({ ...x, endereco: "" }));
+            setModalEndereco(false);
+          }}
+        />
+      )}
+      {modalData !== null && (
+        <ModalDataImportante
+          inicial={modalData === "nova" ? undefined : datas[modalData]}
+          onFechar={() => setModalData(null)}
+          onSalvar={(d) => {
+            setDatas((l) => (modalData === "nova" ? [...l, d] : l.map((x, j) => (j === modalData ? d : x))));
+            setModalData(null);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ Endereço
+
+type BuscaCep = "parado" | "buscando" | "achou" | "nao_achou" | "falhou";
+
+/** Busca o CEP no ViaCEP (e na BrasilAPI, se ele falhar). Só o CEP sai do navegador. */
+async function buscarCep(cep: string): Promise<Omit<EnderecoPartes, "cep" | "numero" | "complemento"> | null> {
+  try {
+    const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+    if (r.ok) {
+      const j = await r.json();
+      if (j.erro) return null;
+      return { rua: j.logradouro ?? "", bairro: j.bairro ?? "", cidade: j.localidade ?? "", uf: j.uf ?? "" };
+    }
+  } catch {
+    // tenta a outra
+  }
+  const r = await fetch(`https://brasilapi.com.br/api/cep/v1/${cep}`);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("cep");
+  const j = await r.json();
+  return { rua: j.street ?? "", bairro: j.neighborhood ?? "", cidade: j.city ?? "", uf: j.state ?? "" };
+}
+
+function ModalEndereco({
+  inicial,
+  onFechar,
+  onSalvar,
+}: {
+  inicial: EnderecoPartes | null;
+  onFechar: () => void;
+  onSalvar: (p: EnderecoPartes) => void;
+}) {
+  const [p, setP] = useState<EnderecoPartes>({ ...(inicial ?? ENDERECO_VAZIO), cep: mascaraCep(inicial?.cep ?? "") });
+  const [busca, setBusca] = useState<BuscaCep>("parado");
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const numero = useRef<HTMLInputElement>(null);
+  const ultimaBusca = useRef("");
+  const muda = (k: keyof EnderecoPartes, v: string) => {
+    setP((x) => ({ ...x, [k]: v }));
+    setErros((e) => ({ ...e, [k]: "" }));
+  };
+
+  async function procurar(cep: string) {
+    if (cep.length !== 8 || cep === ultimaBusca.current) return;
+    ultimaBusca.current = cep;
+    setBusca("buscando");
+    try {
+      const achado = await buscarCep(cep);
+      if (ultimaBusca.current !== cep) return;
+      if (!achado) return setBusca("nao_achou");
+      setP((x) => ({ ...x, ...achado }));
+      setBusca("achou");
+      // CEP de cidade inteira vem sem rua: o foco vai para ela; senão, para o número.
+      requestAnimationFrame(() => (achado.rua ? numero.current : document.getElementById("end-rua"))?.focus());
+    } catch {
+      if (ultimaBusca.current === cep) setBusca("falhou");
+    }
+  }
+
+  function salvar() {
+    const e: Record<string, string> = {};
+    const cep = p.cep.replace(/\D/g, "");
+    if (cep && cep.length !== 8) e.cep = "O CEP tem 8 números.";
+    if (!p.rua.trim()) e.rua = "Informe a rua.";
+    if (!p.numero.trim()) e.numero = "Informe o número (ou S/N).";
+    if (p.uf && !/^[A-Za-z]{2}$/.test(p.uf.trim())) e.uf = "UF com 2 letras.";
+    if (Object.keys(e).length) return setErros(e);
+    onSalvar({ ...p, cep, uf: p.uf.trim().toUpperCase() });
+  }
+
+  const travado = busca === "buscando";
   return (
     <ModalFormulario
-      editando={!!cliente}
-      item="cliente"
-      subtitulo={cliente?.nome}
-      largo
-      descricaoNovo="Contato, preferências e datas importantes."
-      salvando={salvando}
-      erroGeral={erroGeral}
+      editando={!!inicial}
+      item="endereço"
+      descricaoNovo="Digite o CEP: rua, bairro e cidade vêm sozinhos."
+      subtitulo="Digite o CEP: rua, bairro e cidade vêm sozinhos."
+      salvando={false}
       onFechar={onFechar}
-      onEnviar={enviar}
+      onEnviar={salvar}
     >
-      <CampoModal id="cli-nome" rotulo="Nome *" erro={erros.nome}>
-        <Input id="cli-nome" value={d.nome} maxLength={LIMITES.nome} placeholder="Ex.: Maria Silva" aria-invalid={!!erros.nome} onChange={(e) => muda("nome", e.target.value)} className="h-10" />
+      <CampoModal id="end-cep" rotulo="CEP" erro={erros.cep}>
+        <div className="relative">
+          <Input
+            id="end-cep"
+            inputMode="numeric"
+            autoFocus
+            value={p.cep}
+            placeholder="00000-000"
+            aria-invalid={!!erros.cep}
+            onChange={(ev) => {
+              const v = mascaraCep(ev.target.value);
+              muda("cep", v);
+              const d = v.replace(/\D/g, "");
+              if (d.length === 8) procurar(d);
+              else {
+                ultimaBusca.current = "";
+                setBusca("parado");
+              }
+            }}
+            className="h-10 pr-10"
+          />
+          {travado && <LoaderCircle aria-label="Buscando o CEP" className="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />}
+        </div>
+        <p aria-live="polite" className={cn("text-xs", busca === "nao_achou" || busca === "falhou" ? "text-destructive" : "text-muted-foreground")}>
+          {busca === "nao_achou"
+            ? "CEP não encontrado. Confira os números ou preencha à mão."
+            : busca === "falhou"
+              ? "Não foi possível buscar o CEP agora. Preencha à mão."
+              : busca === "achou"
+                ? "Endereço encontrado. Falta o número."
+                : ""}
+        </p>
       </CampoModal>
-      <CampoModal id="cli-zap" rotulo="WhatsApp" erro={erros.whatsapp}>
-        <Input id="cli-zap" inputMode="tel" value={d.whatsapp} placeholder="(11) 99999-9999" aria-invalid={!!erros.whatsapp} onChange={(e) => muda("whatsapp", mascaraTelefone(e.target.value, "BR"))} className="h-10" />
+      <CampoModal id="end-rua" rotulo="Rua *" erro={erros.rua}>
+        <Input id="end-rua" value={p.rua} maxLength={150} disabled={travado} placeholder="Ex.: Rua das Flores" aria-invalid={!!erros.rua} onChange={(e) => muda("rua", e.target.value)} className="h-10" />
       </CampoModal>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <CampoModal id="cli-insta" rotulo="Instagram">
-          <Input id="cli-insta" value={d.instagram} maxLength={60} placeholder="@maria" onChange={(e) => muda("instagram", e.target.value.replace(/\s/g, ""))} className="h-10" />
+      <div className="grid grid-cols-[7rem_1fr] gap-4">
+        <CampoModal id="end-numero" rotulo="Número *" erro={erros.numero}>
+          <Input ref={numero} id="end-numero" value={p.numero} maxLength={20} placeholder="123" aria-invalid={!!erros.numero} onChange={(e) => muda("numero", e.target.value)} className="h-10" />
         </CampoModal>
-        <CampoModal id="cli-empresa" rotulo="Empresa">
-          <Input id="cli-empresa" value={d.empresa} maxLength={LIMITES.texto} placeholder="Opcional" onChange={(e) => muda("empresa", e.target.value)} className="h-10" />
+        <CampoModal id="end-compl" rotulo="Complemento">
+          <Input id="end-compl" value={p.complemento} maxLength={100} placeholder="Apto, bloco, referência" onChange={(e) => muda("complemento", e.target.value)} className="h-10" />
         </CampoModal>
       </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <CampoModal id="cli-tel" rotulo="Telefone fixo" erro={erros.telefone}>
-          <Input id="cli-tel" inputMode="tel" value={d.telefone} placeholder="Opcional" aria-invalid={!!erros.telefone} onChange={(e) => muda("telefone", mascaraTelefone(e.target.value, "BR"))} className="h-10" />
+      <CampoModal id="end-bairro" rotulo="Bairro">
+        <Input id="end-bairro" value={p.bairro} maxLength={100} disabled={travado} onChange={(e) => muda("bairro", e.target.value)} className="h-10" />
+      </CampoModal>
+      <div className="grid grid-cols-[1fr_5rem] gap-4">
+        <CampoModal id="end-cidade" rotulo="Cidade">
+          <Input id="end-cidade" value={p.cidade} maxLength={100} disabled={travado} onChange={(e) => muda("cidade", e.target.value)} className="h-10" />
         </CampoModal>
-        <CampoModal id="cli-email" rotulo="E-mail" erro={erros.email}>
-          <Input id="cli-email" type="email" value={d.email} maxLength={120} placeholder="maria@email.com" aria-invalid={!!erros.email} onChange={(e) => muda("email", e.target.value)} className="h-10" />
+        <CampoModal id="end-uf" rotulo="UF" erro={erros.uf}>
+          <Input id="end-uf" value={p.uf} maxLength={2} disabled={travado} aria-invalid={!!erros.uf} onChange={(e) => muda("uf", e.target.value.replace(/[^a-z]/gi, "").toUpperCase())} className="h-10 text-center uppercase" />
         </CampoModal>
       </div>
-      <CampoModal id="cli-end" rotulo="Endereço" descricao="Vem preenchido nas encomendas com entrega.">
-        <Input id="cli-end" value={d.endereco} maxLength={300} placeholder="Ex.: Rua das Flores, 123 · Centro" onChange={(e) => muda("endereco", e.target.value)} className="h-10" />
-      </CampoModal>
-
-      {/* Datas importantes */}
-      <fieldset className="flex flex-col gap-3 border-t pt-5">
-        <legend className="sr-only">Datas importantes</legend>
-        <div>
-          <p className="flex items-center gap-2 font-semibold">
-            <CalendarHeart className="size-4 text-highlight-strong" />
-            Datas importantes
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Aniversários e datas da família. Aparecem no Painel para você lembrar de oferecer no dia certo.
-          </p>
-        </div>
-        {datas.map((x, i) => (
-          <div key={i} className="flex flex-col gap-1">
-            <div className="flex items-center gap-2">
-              <Input aria-label="Descrição da data" value={x.descricao} maxLength={60} placeholder="Ex.: Aniversário do filho" onChange={(e) => setDatas((l) => l.map((y, j) => (j === i ? { ...y, descricao: e.target.value } : y)))} className="h-10 min-w-0 flex-1" />
-              <button type="button" aria-label="Remover data" onClick={() => setDatas((l) => l.filter((_, j) => j !== i))} className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
-                <Trash2 className="size-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-[4.5rem_1fr_5.5rem] gap-2 pr-11">
-              <Input aria-label="Dia" inputMode="numeric" value={x.dia} placeholder="Dia" onChange={(e) => setDatas((l) => l.map((y, j) => (j === i ? { ...y, dia: e.target.value.replace(/\D/g, "").slice(0, 2) } : y)))} className="h-10 text-center" />
-              <SelectNativo aria-label="Mês" value={x.mes} onChange={(e) => setDatas((l) => l.map((y, j) => (j === i ? { ...y, mes: e.target.value } : y)))}>
-                <option value="">Selecione o mês</option>
-                {MESES.map((m, k) => (
-                  <option key={m} value={String(k + 1)}>
-                    {m}
-                  </option>
-                ))}
-              </SelectNativo>
-              <Input aria-label="Ano (opcional)" inputMode="numeric" value={x.ano} placeholder="Ano" onChange={(e) => setDatas((l) => l.map((y, j) => (j === i ? { ...y, ano: e.target.value.replace(/\D/g, "").slice(0, 4) } : y)))} className="h-10 text-center" />
-            </div>
-            {erros[`data-${i}`] && <p className="text-xs text-destructive">{erros[`data-${i}`]}</p>}
-          </div>
-        ))}
-        {datas.length < LIMITES.datas && (
-          <button type="button" onClick={() => setDatas((l) => [...l, { descricao: "", dia: "", mes: "", ano: "" }])} className="flex w-fit items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-primary hover:bg-primary-soft">
-            <Plus className="size-4" />
-            Adicionar data
-          </button>
-        )}
-      </fieldset>
-
-      {/* Preferências */}
-      <fieldset className="flex flex-col gap-4 border-t pt-5">
-        <legend className="sr-only">Preferências</legend>
-        <div>
-          <p className="flex items-center gap-2 font-semibold">
-            <Sparkles className="size-4 text-highlight-strong" />
-            Preferências
-          </p>
-          <p className="text-xs text-muted-foreground">O que esse cliente gosta. Aparece ao montar a encomenda dele.</p>
-        </div>
-        <Etiquetas rotulo="Sabores favoritos" sugestoes={SABORES_SUGERIDOS} valor={sabores} onValor={setSabores} placeholder="Outro sabor" />
-        <Etiquetas rotulo="Restrições" sugestoes={RESTRICOES_SUGERIDAS} valor={restricoes} onValor={setRestricoes} placeholder="Outra restrição" />
-        <CampoModal id="cli-pref" rotulo="Entrega preferida">
-          <SelectNativo id="cli-pref" value={d.entregaPreferida} onChange={(e) => muda("entregaPreferida", e.target.value)}>
-            <option value="">Sem preferência</option>
-            <option value="retirada">Retirada</option>
-            <option value="entrega">Entrega</option>
-          </SelectNativo>
-        </CampoModal>
-        <CampoModal id="cli-obs" rotulo="Observações">
-          <textarea id="cli-obs" rows={3} value={d.observacoes} maxLength={LIMITES.observacao} placeholder="Ex.: prefere entrega à tarde, cliente antigo..." onChange={(e) => muda("observacoes", e.target.value)} className={classeTextarea} />
-        </CampoModal>
-      </fieldset>
     </ModalFormulario>
   );
 }
 
-/** Etiquetas de escolha (sugeridas + digitadas). */
-function Etiquetas({
-  rotulo,
-  sugestoes,
-  valor,
-  onValor,
-  placeholder,
+// ------------------------------------------------------------------ Data importante
+
+const SUGESTOES_DATA = ["Aniversário", "Aniversário de casamento", "Aniversário do filho", "Aniversário da filha", "Aniversário de namoro"];
+
+function ModalDataImportante({
+  inicial,
+  onFechar,
+  onSalvar,
 }: {
-  rotulo: string;
-  sugestoes: string[];
-  valor: string[];
-  onValor: (v: string[]) => void;
-  placeholder: string;
+  inicial?: DataImportante;
+  onFechar: () => void;
+  onSalvar: (d: DataImportante) => void;
 }) {
-  const [novo, setNovo] = useState("");
-  const extras = valor.filter((v) => !sugestoes.includes(v));
-  const alternar = (t: string) => onValor(valor.includes(t) ? valor.filter((x) => x !== t) : [...valor, t]);
-  function adicionar() {
-    const t = novo.trim();
-    if (t && !valor.some((v) => v.toLowerCase() === t.toLowerCase()) && valor.length < LIMITES.tags) onValor([...valor, t]);
-    setNovo("");
+  const hoje = hojeBr();
+  const anoAtual = +hoje.slice(0, 4);
+  const [descricao, setDescricao] = useState(inicial?.descricao ?? "");
+  // Sem ano guardado, o calendário marca o dia no ano atual.
+  const [data, setData] = useState(
+    inicial ? `${inicial.ano ?? anoAtual}-${String(inicial.mes).padStart(2, "0")}-${String(inicial.dia).padStart(2, "0")}` : "",
+  );
+  const [contarAnos, setContarAnos] = useState(inicial ? !!inicial.ano : true);
+  const [erros, setErros] = useState<Record<string, string>>({});
+
+  function salvar() {
+    const e: Record<string, string> = {};
+    if (!descricao.trim()) e.descricao = "Diga que data é essa.";
+    if (!data) e.data = "Escolha o dia no calendário.";
+    if (Object.keys(e).length) return setErros(e);
+    onSalvar({ descricao: descricao.trim(), dia: +data.slice(8, 10), mes: +data.slice(5, 7), ano: contarAnos ? +data.slice(0, 4) : null });
   }
+
+  const escolhida = data ? { descricao, dia: +data.slice(8, 10), mes: +data.slice(5, 7), ano: null } : null;
+  const anos = contarAnos && data ? anoAtual - +data.slice(0, 4) : 0;
+
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm font-medium">{rotulo}</p>
-      <div className="flex flex-wrap gap-1.5">
-        {[...sugestoes, ...extras].map((t) => {
-          const ativo = valor.includes(t);
-          return (
+    <ModalFormulario
+      editando={!!inicial}
+      item="data importante"
+      genero="f"
+      subtitulo={inicial?.descricao}
+      descricaoNovo="Escolha o dia no calendário: ela se repete todo ano."
+      salvando={false}
+      onFechar={onFechar}
+      onEnviar={salvar}
+    >
+      <CampoModal id="dt-desc" rotulo="Que data é essa? *" erro={erros.descricao}>
+        <Input
+          id="dt-desc"
+          value={descricao}
+          maxLength={60}
+          placeholder="Ex.: Aniversário"
+          aria-invalid={!!erros.descricao}
+          onChange={(e) => {
+            setDescricao(e.target.value);
+            setErros((x) => ({ ...x, descricao: "" }));
+          }}
+          className="h-10"
+        />
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          {SUGESTOES_DATA.map((s) => (
             <button
-              key={t}
+              key={s}
               type="button"
-              aria-pressed={ativo}
-              onClick={() => alternar(t)}
+              aria-pressed={descricao === s}
+              onClick={() => {
+                setDescricao(s);
+                setErros((x) => ({ ...x, descricao: "" }));
+              }}
               className={cn(
-                "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium ring-1 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                ativo ? "bg-primary text-primary-foreground ring-primary" : "ring-foreground/15 hover:bg-muted",
+                "rounded-full px-3 py-1 text-xs font-medium ring-1 transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                descricao === s ? "bg-primary text-primary-foreground ring-primary" : "ring-foreground/15 hover:bg-muted",
               )}
             >
-              {t}
-              {ativo && !sugestoes.includes(t) && <X className="size-3" />}
+              {s}
             </button>
-          );
-        })}
+          ))}
+        </div>
+      </CampoModal>
+
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium">Dia *</p>
+        <div className={cn("flex justify-center rounded-2xl p-3 ring-1", erros.data ? "ring-destructive" : "ring-foreground/10")}>
+          <Calendario
+            valor={data}
+            anos={{ de: anoAtual - 100, ate: anoAtual + 1 }}
+            onEscolher={(v) => {
+              setData(v);
+              setErros((x) => ({ ...x, data: "" }));
+            }}
+          />
+        </div>
+        {erros.data && <p className="text-xs text-destructive">{erros.data}</p>}
       </div>
-      <div className="flex gap-2">
-        <Input
-          aria-label={placeholder}
-          value={novo}
-          maxLength={40}
-          placeholder={placeholder}
-          onChange={(e) => setNovo(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              adicionar();
-            }
-          }}
-          className="h-9"
-        />
-        <button type="button" onClick={adicionar} disabled={!novo.trim()} className="shrink-0 rounded-lg px-3 text-sm font-medium text-primary hover:bg-primary-soft disabled:opacity-40">
-          Adicionar
-        </button>
-      </div>
-    </div>
+
+      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-muted/50 p-3 ring-1 ring-foreground/10">
+        <span>
+          <span className="block text-sm font-medium">Contar os anos</span>
+          <span className="block text-xs text-muted-foreground">Usa o ano escolhido para mostrar quantos anos faz (idade, tempo de casados).</span>
+        </span>
+        <Switch checked={contarAnos} onCheckedChange={setContarAnos} aria-label="Contar os anos" />
+      </label>
+
+      {escolhida && (
+        <p aria-live="polite" className="rounded-xl bg-highlight-soft px-3 py-2 text-sm text-highlight-foreground">
+          Todo ano em <strong>{textoData(escolhida)}</strong>
+          {anos > 0 ? ` · faz ${anos} ${anos === 1 ? "ano" : "anos"} em ${anoAtual}` : ""}.
+        </p>
+      )}
+    </ModalFormulario>
   );
 }

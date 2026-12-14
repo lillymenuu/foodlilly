@@ -18,7 +18,7 @@ import { obterNegocioAtualId } from "@/lib/negocio-atual";
 import { formatarMoeda } from "@/lib/numero-br";
 import { errosPorCampo, type ResultadoSalvar } from "@/lib/validacao";
 
-import { dataBr, LIMITES, PRODUCAO, totais } from "./tipos";
+import { dataBr, LIMITES, PRODUCAO, textoEndereco, totais } from "./tipos";
 
 const FALHA = { ok: false as const, mensagem: "Não foi possível salvar. Tente novamente." };
 const NAO_ENCONTRADA = { ok: false as const, mensagem: "Encomenda não encontrada. Ela pode ter sido excluída." };
@@ -32,11 +32,17 @@ const dataIso = (msg: string) => z.iso.date({ error: msg });
 const esquemaCliente = z.object({
   nome: z.string().trim().min(1, "Informe o nome.").max(LIMITES.nome, "Nome muito longo."),
   whatsapp: z.string().transform((v) => v.replace(/\D/g, "")).refine((v) => !v || (v.length >= 10 && v.length <= 13), "WhatsApp inválido."),
-  instagram: textoOpcional(60).transform((v) => v.replace(/^@+/, "")),
-  empresa: textoOpcional(LIMITES.texto),
-  telefone: z.string().transform((v) => v.replace(/\D/g, "")).refine((v) => !v || (v.length >= 8 && v.length <= 13), "Telefone inválido."),
-  email: z.union([z.literal(""), z.email("E-mail inválido.").trim().toLowerCase()]),
-  endereco: textoOpcional(300),
+  endereco: z
+    .object({
+      cep: z.string().transform((v) => v.replace(/\D/g, "")).refine((v) => !v || v.length === 8, "CEP inválido."),
+      rua: textoOpcional(150),
+      numero: textoOpcional(20),
+      bairro: textoOpcional(100),
+      cidade: textoOpcional(100),
+      uf: z.string().trim().toUpperCase().refine((v) => !v || /^[A-Z]{2}$/.test(v), "UF inválida."),
+      complemento: textoOpcional(100),
+    })
+    .nullable(),
   datas: z
     .array(
       z.object({
@@ -47,10 +53,6 @@ const esquemaCliente = z.object({
       }),
     )
     .max(LIMITES.datas),
-  sabores: z.array(z.string().trim().min(1).max(40)).max(LIMITES.tags),
-  restricoes: z.array(z.string().trim().min(1).max(40)).max(LIMITES.tags),
-  entregaPreferida: z.enum([...ENTREGAS, ""]),
-  observacoes: textoOpcional(LIMITES.observacao),
 });
 export type DadosCliente = z.input<typeof esquemaCliente>;
 
@@ -62,19 +64,13 @@ export async function salvarCliente(
   const v = esquemaCliente.safeParse(dados);
   if (!v.success) return { ok: false, mensagem: "Confira os campos destacados.", erros: errosPorCampo(v.error) };
   const d = v.data;
+  const partes = d.endereco && textoEndereco(d.endereco) ? d.endereco : null;
   const colunas = {
     nome: d.nome,
     whatsapp: d.whatsapp || null,
-    instagram: d.instagram || null,
-    empresa: d.empresa || null,
-    telefone: d.telefone || null,
-    email: d.email || null,
-    endereco: d.endereco || null,
+    endereco: partes ? textoEndereco(partes) : null,
+    enderecoPartes: partes,
     datas: d.datas.map((x) => ({ descricao: x.descricao, dia: x.dia, mes: x.mes, ano: x.ano ?? null })),
-    sabores: [...new Set(d.sabores)],
-    restricoes: [...new Set(d.restricoes)],
-    entregaPreferida: d.entregaPreferida || null,
-    observacoes: d.observacoes || null,
     atualizadoEm: new Date(),
   };
   try {

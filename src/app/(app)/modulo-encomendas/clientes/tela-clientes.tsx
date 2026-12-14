@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useState } from "react";
-import { AtSign, CalendarHeart, MessageCircle, Pencil, Phone, Trash2, Users } from "lucide-react";
+import { CalendarHeart, MapPin, MessageCircle, Pencil, Trash2, Users } from "lucide-react";
 
 import { BannerCadastro, ModalExcluir, VazioCadastro } from "@/components/cadastro";
 import { notificar } from "@/components/notificacoes";
@@ -46,8 +46,8 @@ export function TelaClientes({
     .filter(
       (c) =>
         !termo ||
-        normalizar(`${c.nome} ${c.empresa ?? ""} ${c.instagram ?? ""} ${c.email ?? ""} ${c.sabores.join(" ")}`).includes(termo) ||
-        (digitos.length >= 3 && `${c.whatsapp ?? ""} ${c.telefone ?? ""}`.includes(digitos)),
+        normalizar(`${c.nome} ${c.endereco ?? ""}`).includes(termo) ||
+        (digitos.length >= 3 && (c.whatsapp ?? "").includes(digitos)),
     )
     .sort((a, b) => {
       const ra = resumos[a.id];
@@ -67,7 +67,7 @@ export function TelaClientes({
     <>
       <BannerCadastro
         titulo="Clientes"
-        descricao="Contatos, preferências e datas importantes de quem compra de você."
+        descricao="Contatos, endereços e datas importantes de quem compra de você."
         icone={Users}
         resumo={[
           { texto: plural(clientes.length, "cliente", "clientes") },
@@ -75,7 +75,7 @@ export function TelaClientes({
         ]}
         busca={busca}
         onBusca={(b) => (setBusca(b), setPagina(1))}
-        placeholderBusca="Buscar por nome, telefone, Instagram..."
+        placeholderBusca="Buscar por nome, WhatsApp ou endereço"
         ordens={ORDENS}
         ordem={ordem}
         onOrdem={(o) => (setOrdem(o), setPagina(1))}
@@ -98,7 +98,7 @@ export function TelaClientes({
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{c.nome}</p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {[c.empresa, c.whatsapp && telefone(c.whatsapp)].filter(Boolean).join(" · ") || "Sem contato"}
+                        {c.whatsapp ? telefone(c.whatsapp) : "Sem WhatsApp"}
                       </p>
                     </div>
                     <div className="flex shrink-0">
@@ -126,19 +126,11 @@ export function TelaClientes({
                     </div>
                   </dl>
 
-                  {(c.sabores.length > 0 || c.restricoes.length > 0) && (
-                    <ul className="flex flex-wrap gap-1">
-                      {c.sabores.map((s) => (
-                        <li key={s} className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-medium text-primary">
-                          {s}
-                        </li>
-                      ))}
-                      {c.restricoes.map((s) => (
-                        <li key={s} className="rounded-full bg-highlight-soft px-2 py-0.5 text-[11px] font-medium text-highlight-foreground">
-                          {s}
-                        </li>
-                      ))}
-                    </ul>
+                  {c.endereco && (
+                    <p className="flex items-start gap-2 text-xs text-muted-foreground">
+                      <MapPin className="mt-px size-4 shrink-0" />
+                      <span className="line-clamp-2">{c.endereco}</span>
+                    </p>
                   )}
 
                   {p && (
@@ -159,18 +151,6 @@ export function TelaClientes({
                       <a href={zap} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
                         <MessageCircle className="size-4" />
                         WhatsApp
-                      </a>
-                    )}
-                    {c.instagram && (
-                      <a href={`https://instagram.com/${c.instagram}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
-                        <AtSign className="size-4" />
-                        {c.instagram}
-                      </a>
-                    )}
-                    {c.telefone && (
-                      <a href={`tel:${c.telefone}`} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
-                        <Phone className="size-4" />
-                        Ligar
                       </a>
                     )}
                   </div>
@@ -197,7 +177,7 @@ export function TelaClientes({
           icone={Users}
           busca={busca.trim() ? busca : undefined}
           textoVazio="Nenhum cliente cadastrado"
-          dicaVazia="Cadastre seus clientes com o WhatsApp, as preferências e as datas importantes."
+          dicaVazia="Cadastre seus clientes com o WhatsApp, o endereço e as datas importantes."
           rotuloNovo="Novo cliente"
           onLimpar={() => setBusca("")}
           onNovo={() => setModal({ tipo: "novo" })}

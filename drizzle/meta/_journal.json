@@ -176,6 +176,20 @@
       "when": 1797192260338,
       "tag": "0024_bouncy_crusher_hogan",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797259387438,
+      "tag": "0025_complete_the_twelve",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797259714394,
+      "tag": "0026_dizzy_dagger",
+      "breakpoints": true
     }
   ]
 }
