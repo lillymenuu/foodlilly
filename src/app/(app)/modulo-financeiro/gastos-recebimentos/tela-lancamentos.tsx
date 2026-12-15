@@ -29,6 +29,12 @@ import { SelectNativo } from "@/components/cadastro/select-nativo";
 import { notificar } from "@/components/notificacoes";
 import { NumeroAnimado } from "@/components/numero-animado";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { formatarMoeda } from "@/lib/numero-br";
 import { normalizar, plural } from "@/lib/texto";
@@ -161,8 +167,16 @@ export function TelaLancamentos(p: Props) {
   const resultado = r.receitas - r.despesas;
 
   const contagem = useMemo(() => {
+    // Pagamento em 2 formas conta uma vez só (é uma linha na lista).
     const m = new Map<GrupoFinanceiro, number>();
-    for (const l of p.lancamentos) m.set(l.grupo, (m.get(l.grupo) ?? 0) + 1);
+    const vistas = new Set<string>();
+    for (const l of p.lancamentos) {
+      if (l.divisaoId) {
+        if (vistas.has(l.divisaoId)) continue;
+        vistas.add(l.divisaoId);
+      }
+      m.set(l.grupo, (m.get(l.grupo) ?? 0) + 1);
+    }
     return m;
   }, [p.lancamentos]);
 
@@ -189,25 +203,51 @@ export function TelaLancamentos(p: Props) {
         `${l.descricao ?? ""} ${l.pessoa ?? ""} ${sub?.nome ?? ""} ${catPorId.get(sub?.paiId ?? "")?.nome ?? ""}`,
       ).includes(termo);
     });
+  // Pagamento em 2 formas: as partes visíveis viram uma linha só, com o valor somado.
+  const itens: { l: Lancamento; partes: Lancamento[] }[] = [];
+  const porDivisao = new Map<string, Lancamento[]>();
+  for (const l of visiveis) {
+    if (!l.divisaoId) {
+      itens.push({ l, partes: [l] });
+      continue;
+    }
+    const ja = porDivisao.get(l.divisaoId);
+    if (ja) ja.push(l);
+    else {
+      const partes = [l];
+      porDivisao.set(l.divisaoId, partes);
+      itens.push({ l, partes });
+    }
+  }
+  // A parte de maior valor vem primeiro.
+  for (const it of itens) if (it.partes.length > 1) it.partes.sort((a, b) => b.valor - a.valor);
+
   const principaisDoGrupo = p.categorias.filter(
     (c) => c.grupo === grupo && !c.paiId,
   );
   const info = GRUPOS[grupo];
   const entrada = ehEntrada(grupo);
 
-  function trocarPago(l: Lancamento) {
+  // Vale para todas as partes de um pagamento em 2 formas.
+  function trocarPago(partes: Lancamento[]) {
+    const pago = partes.every((x) => x.pago);
     startPago(async () => {
-      const res = await alternarPago(l.id, !l.pago);
-      if (res.ok)
-        notificar.sucesso(
-          l.pago
-            ? "Marcado como pendente"
-            : entrada
-              ? "Marcado como recebido"
-              : "Marcado como pago",
-          formatarMoeda(l.valor),
-        );
-      else notificar.erro("Não foi possível alterar", res.mensagem);
+      for (const x of partes) {
+        if (x.pago === !pago) continue;
+        const res = await alternarPago(x.id, !pago);
+        if (!res.ok) {
+          notificar.erro("Não foi possível alterar", res.mensagem);
+          return;
+        }
+      }
+      notificar.sucesso(
+        pago
+          ? "Marcado como pendente"
+          : entrada
+            ? "Marcado como recebido"
+            : "Marcado como pago",
+        formatarMoeda(partes.reduce((s, x) => s + x.valor, 0)),
+      );
     });
   }
 
@@ -528,7 +568,7 @@ export function TelaLancamentos(p: Props) {
         </div>
 
         {/* Lista */}
-        {visiveis.length ? (
+        {itens.length ? (
           <>
             <ul
               className={cn(
@@ -536,10 +576,14 @@ export function TelaLancamentos(p: Props) {
                 carregando && "opacity-60",
               )}
             >
-              {visiveis.map((l) => {
+              {itens.map(({ l, partes }) => {
                 const sub = catPorId.get(l.categoriaId);
                 const principal = catPorId.get(sub?.paiId ?? "");
-                const venc = vencido(l);
+                const juntas = partes.length > 1;
+                const pago = partes.every((x) => x.pago);
+                const venc = !pago && l.data < p.hoje;
+                const valor = partes.reduce((s, x) => s + x.valor, 0);
+                const mostrarConta = !p.contaSelecionada && p.contas.length > 1;
                 return (
                   <li
                     key={l.id}
@@ -577,13 +621,27 @@ export function TelaLancamentos(p: Props) {
                             {principal?.nome} › {sub?.nome}
                           </span>
                           {l.pessoa && <span>· {l.pessoa}</span>}
-                          {l.formaPagamento && (
-                            <span>· {FORMAS[l.formaPagamento]}</span>
+                          {juntas ? (
+                            <span>
+                              ·{" "}
+                              {partes
+                                .map(
+                                  (x) =>
+                                    `${x.formaPagamento ? FORMAS[x.formaPagamento] : "Sem forma"} ${formatarMoeda(x.valor)}${mostrarConta ? ` (${contaPorId.get(x.contaId)?.nome ?? ""})` : ""}`,
+                                )
+                                .join(" + ")}
+                            </span>
+                          ) : (
+                            <>
+                              {l.formaPagamento && (
+                                <span>· {FORMAS[l.formaPagamento]}</span>
+                              )}
+                              {mostrarConta && (
+                                <span>· {contaPorId.get(l.contaId)?.nome}</span>
+                              )}
+                            </>
                           )}
-                          {!p.contaSelecionada && p.contas.length > 1 && (
-                            <span>· {contaPorId.get(l.contaId)?.nome}</span>
-                          )}
-                          {l.divisaoId && (
+                          {l.divisaoId && !juntas && (
                             <span
                               className="flex items-center gap-0.5 font-medium text-primary"
                               title="Pago em 2 formas: cada forma é um lançamento"
@@ -609,14 +667,14 @@ export function TelaLancamentos(p: Props) {
                       <span
                         className={cn(
                           "rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                          l.pago
+                          pago
                             ? "bg-success/12 text-success"
                             : venc
                               ? "bg-destructive/10 text-destructive"
                               : "bg-highlight-soft text-highlight-foreground",
                         )}
                       >
-                        {l.pago
+                        {pago
                           ? entrada
                             ? "Recebido"
                             : "Pago"
@@ -630,45 +688,76 @@ export function TelaLancamentos(p: Props) {
                           entrada ? "text-success" : "text-destructive",
                         )}
                       >
-                        {entrada ? "+" : "−"} {formatarMoeda(l.valor)}
+                        {entrada ? "+" : "−"} {formatarMoeda(valor)}
                       </span>
                       <div className="flex shrink-0">
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          onClick={() => trocarPago(l)}
+                          onClick={() => trocarPago(partes)}
                           aria-label={
-                            l.pago
+                            pago
                               ? "Marcar como pendente"
                               : entrada
                                 ? "Marcar como recebido"
                                 : "Marcar como pago"
                           }
                           title={
-                            l.pago
+                            pago
                               ? "Marcar como pendente"
                               : entrada
                                 ? "Marcar como recebido"
                                 : "Marcar como pago"
                           }
                           className={
-                            l.pago
+                            pago
                               ? "text-success hover:text-success"
                               : "text-muted-foreground"
                           }
                         >
-                          {l.pago ? <CircleCheck /> : <CircleDashed />}
+                          {pago ? <CircleCheck /> : <CircleDashed />}
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => setModal({ tipo: "editar", l })}
-                          aria-label="Editar"
-                          title="Editar"
-                          className="text-muted-foreground"
-                        >
-                          <Pencil />
-                        </Button>
+                        {juntas ? (
+                          // Cada forma é um lançamento: escolher qual editar.
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label="Editar"
+                                  title="Editar"
+                                  className="text-muted-foreground"
+                                />
+                              }
+                            >
+                              <Pencil />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-64 p-1.5">
+                              {partes.map((x) => (
+                                <DropdownMenuItem
+                                  key={x.id}
+                                  className="gap-2.5 px-2.5 py-2"
+                                  onClick={() => setModal({ tipo: "editar", l: x })}
+                                >
+                                  <Pencil />
+                                  Editar {x.formaPagamento ? FORMAS[x.formaPagamento] : "parte"} ({formatarMoeda(x.valor)})
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => setModal({ tipo: "editar", l })}
+                            aria-label="Editar"
+                            title="Editar"
+                            className="text-muted-foreground"
+                          >
+                            <Pencil />
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon-sm"
@@ -686,7 +775,7 @@ export function TelaLancamentos(p: Props) {
               })}
             </ul>
             <p className="text-right text-sm text-muted-foreground">
-              {plural(visiveis.length, "movimentação", "movimentações")} · Total{" "}
+              {plural(itens.length, "movimentação", "movimentações")} · Total{" "}
               <strong className={entrada ? "text-success" : "text-destructive"}>
                 {formatarMoeda(visiveis.reduce((s, l) => s + l.valor, 0))}
               </strong>
@@ -837,7 +926,10 @@ function ModalExcluirLancamento({
       }
       detalhes={[
         { rotulo: "Data", valor: dataLonga(l.data) },
-        { rotulo: "Valor", valor: formatarMoeda(l.valor) },
+        {
+          rotulo: "Valor",
+          valor: formatarMoeda(l.divisaoId && seguintes && l.divisaoTotal != null ? l.divisaoTotal : l.valor),
+        },
       ]}
       excluir={() => excluirLancamento(l.id, seguintes)}
       onFechar={onFechar}
