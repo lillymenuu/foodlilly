@@ -60,6 +60,7 @@ const esquema = z
       .object({
         forma: z.enum(FORMAS_PAGAMENTO, { error: "Escolha a 2ª forma." }),
         valor: z.number({ error: "Informe o valor da 2ª forma." }).positive("Informe o valor da 2ª forma."),
+        contaId: z.uuid({ error: "Escolha a conta." }).optional(),
       })
       .optional(),
     cupom: z
@@ -311,11 +312,22 @@ export async function criarLancamento(
     let linhas;
     const seg = v.data.segunda;
     if (seg) {
-      // Duas formas de pagamento: um lançamento por forma (a 1ª fica com o resto do total).
+      // Duas formas de pagamento: um lançamento por forma (a 1ª fica com o resto do total),
+      // ligados pelo mesmo divisaoId; a 2ª pode ir para outra conta do negócio.
+      let conta2 = v.data.contaId;
+      if (seg.contaId && seg.contaId !== conta2) {
+        const [c] = await db
+          .select({ id: contasBancarias.id })
+          .from(contasBancarias)
+          .where(and(eq(contasBancarias.id, seg.contaId), eq(contasBancarias.negocioId, negocioId)));
+        if (!c) return { ok: false, mensagem: "Conta não encontrada.", erros: { conta2: "Escolha a conta." } };
+        conta2 = c.id;
+      }
       const resto = Math.round((v.data.valor - seg.valor) * 100) / 100;
+      const divisaoId = crypto.randomUUID();
       linhas = [
-        { ...r.colunas, negocioId, data: v.data.data, pago: v.data.pago, valor: resto },
-        { ...r.colunas, negocioId, data: v.data.data, pago: v.data.pago, valor: seg.valor, formaPagamento: seg.forma },
+        { ...r.colunas, negocioId, data: v.data.data, pago: v.data.pago, valor: resto, divisaoId },
+        { ...r.colunas, negocioId, data: v.data.data, pago: v.data.pago, valor: seg.valor, formaPagamento: seg.forma, contaId: conta2, divisaoId },
       ];
     } else if (!rep) {
       linhas = [
@@ -421,7 +433,10 @@ export async function alternarPago(
   return { ok: true };
 }
 
-/** Exclui o lançamento; com `seguintes`, também os próximos da mesma série que ainda não foram pagos. */
+/**
+ * Exclui o lançamento; com `seguintes`, também os próximos da mesma série que ainda não foram pagos
+ * ou, num pagamento em 2 formas, a outra parte.
+ */
 export async function excluirLancamento(
   lancamentoId: string,
   seguintes = false,
@@ -430,7 +445,7 @@ export async function excluirLancamento(
   if (!id.safeParse(lancamentoId).success) return NAO_ENCONTRADO;
   try {
     const [l] = await db
-      .select({ serieId: lancamentos.serieId, data: lancamentos.data })
+      .select({ serieId: lancamentos.serieId, divisaoId: lancamentos.divisaoId, data: lancamentos.data })
       .from(lancamentos)
       .where(
         and(
@@ -439,7 +454,11 @@ export async function excluirLancamento(
         ),
       );
     if (!l) return NAO_ENCONTRADO;
-    if (seguintes && l.serieId) {
+    if (seguintes && l.divisaoId) {
+      await db
+        .delete(lancamentos)
+        .where(and(eq(lancamentos.negocioId, negocioId), eq(lancamentos.divisaoId, l.divisaoId)));
+    } else if (seguintes && l.serieId) {
       await db.batch([
         db
           .delete(lancamentos)

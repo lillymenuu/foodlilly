@@ -697,6 +697,8 @@ export const lancamentos = pgTable(
     serieTotal: integer("serie_total"),
     /** Chave de acesso (44 dígitos) do cupom fiscal escaneado; impede lançar o mesmo cupom duas vezes. */
     nfceChave: text("nfce_chave"),
+    /** Pagamento em 2 formas: as duas partes têm o mesmo id (cada uma com a sua forma e conta). */
+    divisaoId: uuid("divisao_id"),
     /** Recebimento gerado por uma encomenda (some junto com ela). */
     encomendaId: uuid("encomenda_id").references((): AnyPgColumn => encomendas.id, { onDelete: "cascade" }),
     criadoEm: timestamp("criado_em", { withTimezone: true })
@@ -712,6 +714,7 @@ export const lancamentos = pgTable(
     index("lancamentos_categoria_idx").on(t.categoriaId),
     index("lancamentos_serie_idx").on(t.serieId),
     index("lancamentos_encomenda_idx").on(t.encomendaId),
+    index("lancamentos_divisao_idx").on(t.divisaoId),
     uniqueIndex("lancamentos_nfce_unico")
       .on(t.negocioId, t.nfceChave)
       .where(sql`${t.nfceChave} is not null`),

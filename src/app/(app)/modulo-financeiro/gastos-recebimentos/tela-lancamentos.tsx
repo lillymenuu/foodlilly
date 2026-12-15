@@ -14,6 +14,7 @@ import {
   Plus,
   Repeat,
   Search,
+  Split,
   Trash,
   TrendingDown,
   TrendingUp,
@@ -582,6 +583,16 @@ export function TelaLancamentos(p: Props) {
                           {!p.contaSelecionada && p.contas.length > 1 && (
                             <span>· {contaPorId.get(l.contaId)?.nome}</span>
                           )}
+                          {l.divisaoId && (
+                            <span
+                              className="flex items-center gap-0.5 font-medium text-primary"
+                              title="Pago em 2 formas: cada forma é um lançamento"
+                            >
+                              · <Split className="size-3" />
+                              2 formas
+                              {l.divisaoTotal != null && ` · total ${formatarMoeda(l.divisaoTotal)}`}
+                            </span>
+                          )}
                           {l.serieTipo && (
                             <span className="flex items-center gap-0.5">
                               · <Repeat className="size-3" />
@@ -813,7 +824,8 @@ function ModalExcluirLancamento({
   onFechar: () => void;
   onConcluido: (t: string, d: string) => void;
 }) {
-  const [seguintes, setSeguintes] = useState(false);
+  // Pagamento em 2 formas: por padrão as duas partes saem juntas.
+  const [seguintes, setSeguintes] = useState(Boolean(l.divisaoId));
   return (
     <ModalExcluir
       item="lançamento"
@@ -831,6 +843,23 @@ function ModalExcluirLancamento({
       onFechar={onFechar}
       onConcluido={onConcluido}
     >
+      {l.divisaoId && (
+        <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-muted/60 p-3 text-sm">
+          <input
+            type="checkbox"
+            checked={seguintes}
+            onChange={(e) => setSeguintes(e.target.checked)}
+            className="mt-0.5 size-4 accent-[var(--primary)]"
+          />
+          <span>
+            Excluir também a outra forma de pagamento
+            <span className="block text-xs text-muted-foreground">
+              Este lançamento é uma parte de um pagamento em 2 formas
+              {l.divisaoTotal != null ? ` (total ${formatarMoeda(l.divisaoTotal)})` : ""}.
+            </span>
+          </span>
+        </label>
+      )}
       {l.serieId && (
         <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-muted/60 p-3 text-sm">
           <input

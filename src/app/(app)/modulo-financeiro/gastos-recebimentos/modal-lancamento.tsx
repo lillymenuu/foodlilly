@@ -133,6 +133,8 @@ export function ModalLancamento({
   // Pago com 2 formas (só ao criar): a 2ª forma e o valor dela; a 1ª fica com o resto.
   const [dividir, setDividir] = useState(false);
   const [forma2, setForma2] = useState<FormaPagamento | "">("");
+  // Conta da 2ª forma (vazio = a mesma conta da 1ª).
+  const [conta2, setConta2] = useState("");
   const [valor2, setValor2] = useState("");
   const [vezes, setVezes] = useState(2);
   const [intervalo, setIntervalo] = useState<Intervalo>("mensal");
@@ -286,7 +288,9 @@ export function ModalLancamento({
       pago,
       cupom: l ? undefined : cupom,
       segunda:
-        !l && dividir && forma2 ? { forma: forma2, valor: valor2Num! } : undefined,
+        !l && dividir && forma2
+          ? { forma: forma2, valor: valor2Num!, contaId: conta2 && conta2 !== contaId ? conta2 : undefined }
+          : undefined,
       repeticao:
         !l && repeticao
           ? {
@@ -527,6 +531,7 @@ export function ModalLancamento({
                       onClick={() => {
                         setDividir(false);
                         setForma2("");
+                        setConta2("");
                         setValor2("");
                         limpar("forma2");
                         limpar("segundaValor");
@@ -571,6 +576,22 @@ export function ModalLancamento({
                       />
                     </Campo>
                   </div>
+                  {contas.length > 1 && (
+                    <Campo id="l-conta2" rotulo="Conta da 2ª forma" erro={erros.conta2}>
+                      <SelectNativo
+                        id="l-conta2"
+                        value={conta2 || contaId}
+                        onChange={(e) => (setConta2(e.target.value), limpar("conta2"))}
+                      >
+                        {contas.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.nome}
+                            {c.id === contaId ? " (a mesma da 1ª)" : ""}
+                          </option>
+                        ))}
+                      </SelectNativo>
+                    </Campo>
+                  )}
                   {(() => {
                     const v2 = paraNumero(valor2) ?? 0;
                     const v1 = (valorNum ?? 0) - v2;
@@ -845,6 +866,13 @@ export function ModalLancamento({
                   )
                 }
               />
+            )}
+
+            {l?.divisaoId && (
+              <p className="text-xs text-muted-foreground">
+                Este lançamento é uma parte de um pagamento em 2 formas
+                {l.divisaoTotal != null ? ` (total ${formatarMoeda(l.divisaoTotal)})` : ""}. A alteração vale só para ele.
+              </p>
             )}
 
             {l?.serieTipo && (

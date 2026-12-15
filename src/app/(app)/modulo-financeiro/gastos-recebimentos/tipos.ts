@@ -33,6 +33,9 @@ export type Lancamento = {
   serieTipo: "parcela" | "recorrente" | null;
   serieNumero: number | null;
   serieTotal: number | null;
+  /** Pagamento em 2 formas: id comum às duas partes e o total delas. */
+  divisaoId: string | null;
+  divisaoTotal: number | null;
 };
 
 export type ContaOpcao = { id: string; nome: string; padrao: boolean };
@@ -54,7 +57,7 @@ export type DadosLancamento = {
   subcategoriaNome: string;
   pago: boolean;
   /** Pago com 2 formas (só ao criar, sem repetição): a 2ª forma e o valor pago nela; a 1ª fica com o resto. */
-  segunda?: { forma: FormaPagamento; valor: number };
+  segunda?: { forma: FormaPagamento; valor: number; contaId?: string };
   /** Cupom fiscal escaneado (só ao criar): chave de acesso e CNPJ da loja. */
   cupom?: { chave: string; cnpj: string };
   /** Só ao criar. */

@@ -211,6 +211,13 @@
       "when": 1797290017660,
       "tag": "0029_odd_nuke",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797355031745,
+      "tag": "0030_rare_silver_surfer",
+      "breakpoints": true
     }
   ]
 }

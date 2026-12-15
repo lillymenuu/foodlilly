@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { connection } from "next/server";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -92,6 +92,9 @@ async function Conteudo({
         serieTipo: lancamentos.serieTipo,
         serieNumero: lancamentos.serieNumero,
         serieTotal: lancamentos.serieTotal,
+        divisaoId: lancamentos.divisaoId,
+        // Total do pagamento em 2 formas (as duas partes, mesmo que em outra conta).
+        divisaoTotal: sql<number | null>`(select sum(x.valor) from lancamentos x where x.divisao_id = ${lancamentos.divisaoId})`.mapWith((v) => (v == null ? null : Number(v))),
       })
       .from(lancamentos)
       .leftJoin(fornecedores, eq(fornecedores.id, lancamentos.fornecedorId))
