@@ -34,6 +34,7 @@ Visual no estilo do **TailAdmin** (fundo cinza bem claro, cards brancos com bord
   - Laranja sempre com texto escuro (`text-highlight-foreground`), nunca com texto branco. Laranja sobre branco só em ícones.
   - Sobre o azul, texto branco translúcido no mínimo `/85`. Texto laranja sobre o azul usa `text-highlight-soft`.
   - Não usar `#465FFF` como fundo de banner com texto translúcido: por isso o `primary` é o `#3641F5`.
+- **Ícone da aba:** `src/app/icon.svg` (quadrado `#465FFF` com o `ChefHat` do logo), com `favicon.ico` (16/32/48) e `apple-icon.png` (180, sem cantos) gerados dele. Mudou o logo, gerar os dois de novo.
 - **Modo escuro:** fica para depois (o bloco `.dark` foi removido do CSS).
 
 ## Estrutura das telas
