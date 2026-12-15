@@ -66,7 +66,13 @@ async function Conteudo({
   // (aberta pelo painel) não leva à área do cliente: mostra o formulário.
   const sessao = await obterSessao();
   if (sessao && !ehSuperAdmin(sessao.user.email)) redirect(voltar);
-  return <FormEntrar voltar={voltar} google={googleAtivo} />;
+  return (
+    <FormEntrar
+      voltar={voltar}
+      google={googleAtivo}
+      erroGoogle={sp.erro === "google"}
+    />
+  );
 }
 
 function Carregando() {

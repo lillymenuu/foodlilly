@@ -5,6 +5,7 @@ import { ChefHat, ShieldCheck } from "lucide-react";
 
 import { Decoracao } from "@/components/acesso";
 import { Skeleton } from "@/components/ui/skeleton";
+import { googleAtivo } from "@/lib/auth";
 import { obterSessao } from "@/lib/negocio-atual";
 import { ehSuperAdmin } from "@/lib/papeis";
 
@@ -25,7 +26,7 @@ const destinoPainel = (v: unknown) =>
 
 /**
  * Login do painel do SuperAdmin: separado do login do cliente (sem cadastro,
- * sem Google, sem links para o site).
+ * sem links para o site). O Google só abre sessão da conta do SuperAdmin.
  */
 export default function Page({ searchParams }: PageProps<"/admin/entrar">) {
   return (
@@ -60,7 +61,13 @@ async function Conteudo({
   // Já logado como SuperAdmin: segue para o painel.
   const sessao = await obterSessao();
   if (sessao && ehSuperAdmin(sessao.user.email)) redirect(voltar);
-  return <FormEntrarAdmin voltar={voltar} />;
+  return (
+    <FormEntrarAdmin
+      voltar={voltar}
+      google={googleAtivo}
+      erroGoogle={sp.erro === "google"}
+    />
+  );
 }
 
 function Carregando() {

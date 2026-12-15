@@ -3,7 +3,7 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { eq } from "drizzle-orm";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getOAuthState } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 
 import { DIAS_TESTE_GRATIS } from "@/config/planos";
@@ -62,6 +62,8 @@ export const auth = betterAuth({
           clientId: process.env.GOOGLE_CLIENT_ID!,
           clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
           prompt: "select_account",
+          // Conta nova pelo Google só no login e no cadastro do cliente (pedem requestSignUp); o painel só entra.
+          disableImplicitSignUp: true,
         },
       }
     : {},
@@ -143,15 +145,22 @@ export const auth = betterAuth({
     },
     session: {
       create: {
-        // O SuperAdmin só entra pelo login do painel (e-mail e senha). O Google existe só
-        // no login do cliente, então uma sessão vinda dele para o SuperAdmin é recusada.
+        // Pelo Google, cada login só abre a sua área: o do painel (volta para /admin) só
+        // para o SuperAdmin, o do cliente nunca para ele. Recusada, o Google volta com erro.
         before: async (sessao, ctx) => {
           if (!ctx?.path?.startsWith("/callback")) return;
+          const estado = await getOAuthState();
+          let caminho = "";
+          try {
+            caminho = new URL(estado?.callbackURL ?? "", "http://x").pathname;
+          } catch {}
+          const doPainel = caminho === "/admin" || caminho.startsWith("/admin/");
           const [u] = await db
             .select({ email: usuarios.email })
             .from(usuarios)
             .where(eq(usuarios.id, sessao.userId));
-          if (u && ehSuperAdmin(u.email)) return false;
+          const admin = Boolean(u && ehSuperAdmin(u.email));
+          if (admin !== doPainel) return false;
         },
       },
     },

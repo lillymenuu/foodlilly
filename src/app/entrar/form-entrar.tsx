@@ -20,15 +20,19 @@ import { contaEhDoPainel } from "./actions";
 export function FormEntrar({
   voltar,
   google,
+  erroGoogle = false,
 }: {
   voltar: string;
   google: boolean;
+  erroGoogle?: boolean;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [lembrar, setLembrar] = useState(true);
-  const [erro, setErro] = useState<string>();
+  const [erro, setErro] = useState<string | undefined>(
+    erroGoogle ? "Não foi possível entrar com o Google. Tente de novo ou use o e-mail e a senha." : undefined,
+  );
   const [entrando, setEntrando] = useState<"email" | "google" | null>(null);
 
   async function entrar(e: React.FormEvent) {
@@ -60,6 +64,7 @@ export function FormEntrar({
     setEntrando("google");
     const { error } = await authClient.signIn.social({
       provider: "google",
+      requestSignUp: true,
       callbackURL: voltar,
       newUserCallbackURL: "/dashboard?bemvindo=1",
       errorCallbackURL: "/entrar?erro=google",

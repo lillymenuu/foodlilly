@@ -6,43 +6,72 @@ import { CircleAlert, Lock, Mail } from "lucide-react";
 
 import {
   BotaoAcesso,
+  BotaoGoogle,
   CampoAcesso,
   CampoSenha,
+  Divisor,
   mensagemErroAcesso,
 } from "@/components/acesso";
 import { authClient } from "@/lib/auth-client";
 
 import { confirmarAcessoPainel } from "./actions";
 
-export function FormEntrarAdmin({ voltar }: { voltar: string }) {
+export function FormEntrarAdmin({
+  voltar,
+  google,
+  erroGoogle,
+}: {
+  voltar: string;
+  google: boolean;
+  erroGoogle: boolean;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [erro, setErro] = useState<string>();
-  const [entrando, setEntrando] = useState(false);
+  const [erro, setErro] = useState<string | undefined>(
+    erroGoogle
+      ? "Esta conta Google não tem acesso ao painel administrativo."
+      : undefined,
+  );
+  const [entrando, setEntrando] = useState<"email" | "google" | null>(null);
 
   async function entrar(e: React.FormEvent) {
     e.preventDefault();
     if (!email.trim() || !senha) return setErro("Informe o e-mail e a senha.");
     setErro(undefined);
-    setEntrando(true);
+    setEntrando("email");
     const { error } = await authClient.signIn.email({
       email: email.trim().toLowerCase(),
       password: senha,
       rememberMe: true,
     });
     if (error) {
-      setEntrando(false);
+      setEntrando(null);
       return setErro(mensagemErroAcesso(error));
     }
     // Conta de cliente não entra no painel: encerra a sessão aberta agora.
     if (!(await confirmarAcessoPainel())) {
       await authClient.signOut();
-      setEntrando(false);
+      setEntrando(null);
       return setErro("Esta conta não tem acesso ao painel administrativo.");
     }
     router.replace(voltar);
     router.refresh();
+  }
+
+  // Só a conta do SuperAdmin já cadastrada entra (o servidor recusa as outras e não cria conta).
+  async function entrarGoogle() {
+    setErro(undefined);
+    setEntrando("google");
+    const { error } = await authClient.signIn.social({
+      provider: "google",
+      callbackURL: voltar,
+      errorCallbackURL: "/admin/entrar?erro=google",
+    });
+    if (error) {
+      setEntrando(null);
+      setErro(mensagemErroAcesso(error));
+    }
   }
 
   return (
@@ -87,10 +116,26 @@ export function FormEntrarAdmin({ voltar }: { voltar: string }) {
           </p>
         )}
 
-        <BotaoAcesso type="submit" carregando={entrando} disabled={entrando}>
+        <BotaoAcesso
+          type="submit"
+          carregando={entrando === "email"}
+          disabled={entrando !== null}
+        >
           Entrar no painel
         </BotaoAcesso>
       </form>
+
+      {google && (
+        <>
+          <Divisor>ou</Divisor>
+          <BotaoGoogle
+            onClick={entrarGoogle}
+            carregando={entrando === "google"}
+          >
+            Entrar com Google
+          </BotaoGoogle>
+        </>
+      )}
     </div>
   );
 }

@@ -70,14 +70,18 @@ const CORES_NIVEL = [
 export function FormCadastro({
   google,
   plano,
+  erroGoogle = false,
 }: {
   google: boolean;
   plano?: string;
+  erroGoogle?: boolean;
 }) {
   const router = useRouter();
   const [d, setD] = useState(VAZIO);
   const [erros, setErros] = useState<Record<string, string>>({});
-  const [erroGeral, setErroGeral] = useState<string>();
+  const [erroGeral, setErroGeral] = useState<string | undefined>(
+    erroGoogle ? "Não foi possível continuar com o Google. Tente de novo." : undefined,
+  );
   const [enviando, setEnviando] = useState<"email" | "google" | null>(null);
   const pais = paisPorCodigo(d.pais);
   const brasil = d.pais === "BR";
@@ -128,6 +132,7 @@ export function FormCadastro({
     setEnviando("google");
     const { error } = await authClient.signIn.social({
       provider: "google",
+      requestSignUp: true,
       callbackURL: "/dashboard",
       newUserCallbackURL: "/dashboard?bemvindo=1",
       errorCallbackURL: "/cadastro?erro=google",

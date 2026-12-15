@@ -101,7 +101,13 @@ async function Conteudo({
     typeof sp.plano === "string" && PLANOS.some((p) => p.chave === sp.plano)
       ? sp.plano
       : undefined;
-  return <FormCadastro google={googleAtivo} plano={plano} />;
+  return (
+    <FormCadastro
+      google={googleAtivo}
+      plano={plano}
+      erroGoogle={sp.erro === "google"}
+    />
+  );
 }
 
 function Carregando() {
