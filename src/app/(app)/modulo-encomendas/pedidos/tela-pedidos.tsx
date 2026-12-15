@@ -234,7 +234,7 @@ export function TelaPedidos({
 
       {/* Período */}
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-        <div role="radiogroup" aria-label="Período" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:pb-0">
+        <div role="radiogroup" aria-label="Período" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
           {(Object.keys(PERIODOS) as Periodo[]).map((p) => (
             <button
               key={p}

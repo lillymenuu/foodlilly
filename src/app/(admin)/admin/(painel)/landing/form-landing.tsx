@@ -163,7 +163,7 @@ export function FormLanding({
         {/* Seções */}
         <nav
           aria-label="Seções da página"
-          className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:sticky lg:top-20 lg:mx-0 lg:flex-col lg:overflow-visible lg:rounded-2xl lg:bg-card lg:p-2 lg:ring-1 lg:ring-foreground/10"
+          className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 lg:sticky lg:top-20 lg:mx-0 lg:flex-col lg:overflow-visible lg:rounded-2xl lg:bg-card lg:p-2 lg:ring-1 lg:ring-foreground/10"
         >
           {SECOES.map((s, i) => {
             const mudou = !iguais(c[s.chave], salvo[s.chave]);
