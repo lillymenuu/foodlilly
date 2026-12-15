@@ -44,9 +44,9 @@ export const auth = betterAuth({
       verification: verificacoes,
     },
   }),
-  // Endereço do site: o da Vercel em produção e prévias, localhost no desenvolvimento.
+  // Endereço do site: o domínio próprio (com e sem www), o da Vercel em produção e prévias, localhost no desenvolvimento.
   baseURL: {
-    allowedHosts: ["localhost:*", "127.0.0.1:*", "*.vercel.app"],
+    allowedHosts: ["foodlilly.com.br", "www.foodlilly.com.br", "localhost:*", "127.0.0.1:*", "*.vercel.app"],
     fallback:
       process.env.BETTER_AUTH_URL ?? urlProducao ?? "http://localhost:3000",
   },

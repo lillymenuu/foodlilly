@@ -290,7 +290,7 @@ Pasta `src/app/(app)/modulo-precificacao/receitas/`. Rotas: central `/receitas`,
   - Migrations em `drizzle/` (versionadas no Git): alterar o schema → `npm run db:generate` → revisar o SQL → `npm run db:migrate`
   - `npm run db:studio` abre um navegador visual do banco
   - O modo HTTP não suporta transações interativas (`db.transaction`). Se precisar (ex.: webhook do Pix), usar `db.batch([...])` ou trocar para `drizzle-orm/neon-serverless` (WebSocket)
-- **Hospedagem**: Vercel, com deploy automático a cada push na `main`. Funções em `gru1` (São Paulo). Domínio próprio será comprado depois.
+- **Hospedagem**: Vercel, com deploy automático a cada push na `main`. Funções em `gru1` (São Paulo). Domínio próprio **foodlilly.com.br** (registro.br), apontado para a Vercel; o `www` redireciona para ele. Os dois estão em `allowedHosts` do Better Auth (`src/lib/auth.ts`).
 - **Repositório**: github.com/lillymenuu/foodlilly
 
 ## Pagamentos: Pix via Mercado Pago
